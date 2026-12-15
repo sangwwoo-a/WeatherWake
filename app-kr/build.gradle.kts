@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.gson)
     implementation(libs.play.services.location)
+    implementation(libs.play.review.ktx)
     implementation(libs.viewpager2)
     implementation(libs.activity.ktx)
     implementation(libs.fragment.ktx)

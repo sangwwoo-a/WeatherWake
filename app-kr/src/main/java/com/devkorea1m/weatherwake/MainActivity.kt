@@ -34,15 +34,25 @@ import com.devkorea1m.weatherwake.domain.Region
 import com.devkorea1m.weatherwake.domain.WeatherSource
 import com.devkorea1m.weatherwake.databinding.ActivityMainBinding
 import com.devkorea1m.weatherwake.BuildConfig
+import com.devkorea1m.weatherwake.review.InAppReviewPrompt
 import com.devkorea1m.weatherwake.util.LatLon
 import com.devkorea1m.weatherwake.util.LocationHelper
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
     private val viewModel: AlarmViewModel by viewModels()
+    private val reviewPrompt by lazy { InAppReviewPrompt(this) }
+
+    /** 이번 화면 세션에서 이미 리뷰를 물었는지 — onResume 마다 다시 묻지 않도록. */
+    private var reviewRequestedThisSession = false
+
+    /** 첫 실행 권한 안내 시퀀스가 도는 중인지. 도는 동안에는 리뷰를 묻지 않는다. */
+    private var permissionFlowRunning = false
+
     private val adapter = AlarmAdapter(
         onToggle        = { viewModel.toggleEnabled(it) },
         onWeatherToggle = { viewModel.toggleWeather(it) },
@@ -83,6 +93,7 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
+        reviewPrompt.recordAppOpen()
         // Edge-to-edge insets 처리
         ViewCompat.setOnApplyWindowInsetsListener(b.root) { view, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -153,6 +164,24 @@ class MainActivity : AppCompatActivity() {
             checkNotificationPermission()
         }
         if (hasLocationPermission()) refreshWeatherCard()
+        maybeRequestReview()
+    }
+
+    /**
+     * 리뷰 요청 — 조건(비·눈 때문에 알람이 일찍 울린 적이 있고 · 며칠 이상 사용 · 쿨다운 경과)이
+     * 맞을 때만 묻는다. 판단과 기록은 [InAppReviewPrompt] 안에 있다.
+     */
+    private fun maybeRequestReview() {
+        if (reviewRequestedThisSession || permissionFlowRunning) return
+        if (!reviewPrompt.isDue()) return
+        lifecycleScope.launch {
+            // 화면이 먼저 그려지고 날씨 카드가 채워질 틈을 준다. 그 사이에 사용자가
+            // 다른 화면으로 넘어가면 묻지 않는다.
+            delay(REVIEW_PROMPT_DELAY_MS)
+            if (isFinishing || isDestroyed) return@launch
+            reviewRequestedThisSession = true
+            reviewPrompt.requestIfDue(this@MainActivity)
+        }
     }
 
     // ─── 뒤로가기: 선택 모드 해제 ────────────────────────
@@ -268,6 +297,7 @@ class MainActivity : AppCompatActivity() {
     // SYSTEM_ALERT_WINDOW(오버레이) 권한은 표준 full-screen intent 경로 도입으로 더 이상 사용하지 않음.
 
     private fun requestRequiredPermissions() {
+        permissionFlowRunning = true
         ensureLocationPermission()
     }
 
@@ -381,7 +411,10 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 .setNegativeButton(getString(R.string.action_allow_later), null)
+                .setOnDismissListener { permissionFlowRunning = false }
                 .show()
+        } else {
+            permissionFlowRunning = false
         }
         // 권한 체인 종료. 위치는 맨 앞(requestRequiredPermissions → ensureLocationPermission)에서 이미 처리됨.
     }
@@ -616,5 +649,10 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.brand_url))))
             }
         }
+    }
+
+    private companion object {
+        /** 메인 화면과 날씨 카드가 그려질 시간. */
+        const val REVIEW_PROMPT_DELAY_MS = 2500L
     }
 }
