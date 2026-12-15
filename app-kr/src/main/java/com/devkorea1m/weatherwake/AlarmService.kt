@@ -17,6 +17,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 import com.devkorea1m.weatherwake.data.db.AppDatabase
+import com.devkorea1m.weatherwake.review.InAppReviewPrompt
 import com.devkorea1m.weatherwake.util.AlarmScheduler
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,9 @@ class AlarmService : Service() {
         currentSoundUri   = intent?.getStringExtra(AlarmScheduler.EXTRA_SOUND_URI) ?: ""
         val isMoved       = intent?.getBooleanExtra(AlarmScheduler.EXTRA_IS_MOVED, false) ?: false
         val movedReason   = intent?.getStringExtra(AlarmScheduler.EXTRA_MOVED_REASON) ?: ""
+
+        // 날씨 때문에 앞당겨져 실제로 울린 알람 — 리뷰를 언제 물어볼지 셀 때 쓴다.
+        if (isMoved) InAppReviewPrompt(this).recordBoostedWake()
 
         startForegroundWithNotification(currentAlarmId, isMoved, movedReason)
         playSound(currentSoundUri)
