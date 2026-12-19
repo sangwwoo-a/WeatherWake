@@ -16,6 +16,9 @@ object AlarmScheduler {
     const val EXTRA_SOUND_URI    = "sound_uri"
     const val EXTRA_REPEAT_DAYS  = "repeat_days"
 
+    /** AlarmService 스누즈 PendingIntent requestCode = alarmId + 이 값 */
+    const val SNOOZE_REQUEST_OFFSET = 30000
+
     /**
      * 알람 등록 (또는 갱신).
      *
@@ -32,7 +35,8 @@ object AlarmScheduler {
         alarm: AlarmEntity,
         advanceMinutes: Int = 0,
         movedReason: String = "",
-        fromMs: Long = System.currentTimeMillis()
+        fromMs: Long = System.currentTimeMillis(),
+        scheduleWeatherCheck: Boolean = true
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = buildIntent(context, alarm, movedReason, advanceMinutes > 0)
@@ -77,8 +81,11 @@ object AlarmScheduler {
 
         // 날씨 연동 알람이면 해당 알람의 다음 "90분 전 날씨 체크" Worker 도 같이 재예약.
         // (AlarmReceiver 가 발동 후 이 함수를 부를 때도 다음 날 Worker 가 함께 예약됨.)
-        if (alarm.isEnabled && alarm.weatherTrigger) {
-            WeatherCheckWorker.scheduleFor(context, alarm)
+        // WeatherCheckWorker 가 스스로 알람을 옮길 때는 scheduleWeatherCheck=false 로 부른다.
+        // (실행 중인 Worker 를 REPLACE 로 자기 자신이 취소하는 것을 막기 위함)
+        // fromMs 를 그대로 넘겨야 "방금 울린 오늘 알람" 이 아니라 다음 알람 기준으로 체크가 잡힌다.
+        if (scheduleWeatherCheck && alarm.isEnabled && alarm.weatherTrigger) {
+            WeatherCheckWorker.scheduleFor(context, alarm, fromMs)
         }
     }
 
@@ -91,6 +98,16 @@ object AlarmScheduler {
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
         if (pendingIntent != null) alarmManager.cancel(pendingIntent)
+        // "5분 더" 로 걸어 둔 스누즈 알람도 같이 취소 (AlarmService 의 requestCode = id + 30000).
+        // 이전에는 알람을 지우거나 꺼도 스누즈가 5분 뒤 다시 울렸다.
+        val snoozePi = PendingIntent.getBroadcast(
+            context, alarmId + SNOOZE_REQUEST_OFFSET, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (snoozePi != null) {
+            alarmManager.cancel(snoozePi)
+            snoozePi.cancel()
+        }
         WeatherCheckWorker.cancelFor(context, alarmId)
     }
 

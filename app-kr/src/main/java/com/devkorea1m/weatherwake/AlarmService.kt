@@ -101,7 +101,16 @@ class AlarmService : Service() {
             "WeatherWake:AlarmWakeLock"
         ).also { it.acquire(10 * 60 * 1000L) } // 최대 10분 (dismiss/snooze 시 명시적 해제)
 
-        val contentText = if (isMoved && movedReason.isNotEmpty()) movedReason else getString(R.string.notification_alarm_ringing)
+        // movedReason 은 "RAIN"/"SNOW" 코드라서 그대로 쓰면 알림에 영어 코드가 보인다. 문구로 바꿔 쓴다.
+        val contentText = if (isMoved && movedReason.isNotEmpty()) {
+            when (movedReason) {
+                "RAIN" -> getString(R.string.message_woke_earlier_rain)
+                "SNOW" -> getString(R.string.message_woke_earlier_snow)
+                else   -> getString(R.string.message_woke_earlier, movedReason)
+            }
+        } else {
+            getString(R.string.notification_alarm_ringing)
+        }
 
         // 알람 화면으로 이동하는 PendingIntent (알림 터치 시)
         val ringPi = PendingIntent.getActivity(
@@ -267,7 +276,7 @@ class AlarmService : Service() {
             putExtra(AlarmScheduler.EXTRA_REPEAT_DAYS, currentRepeatDays)
         }
         val snoozePi = PendingIntent.getBroadcast(
-            this, alarmId + 30000, snoozeIntent,
+            this, alarmId + AlarmScheduler.SNOOZE_REQUEST_OFFSET, snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {
