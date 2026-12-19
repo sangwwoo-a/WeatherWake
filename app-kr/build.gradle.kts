@@ -48,6 +48,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            // R8 이 쓰지 않는 리소스도 함께 걷어낸다 (Play Console 권장).
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
