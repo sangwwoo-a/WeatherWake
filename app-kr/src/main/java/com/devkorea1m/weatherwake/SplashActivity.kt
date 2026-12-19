@@ -11,8 +11,12 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /**
  * 앱 최초 진입 시 2초간 "DevKorea1m" 브랜드 마크를 보여주는 스플래시.
@@ -32,8 +36,23 @@ import androidx.core.content.ContextCompat
 class SplashActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15+ 는 edge-to-edge 가 기본. 다른 화면과 같이 명시적으로 켜고,
+        // 브랜드 마크가 상태바·내비게이션 바·컷아웃에 가리지 않게 인셋만큼 안쪽으로 둔다.
+        // 앱 테마는 항상 어두운 색(Material3.Dark)이라, 기기가 라이트 모드여도 시스템 바 아이콘을
+        // 밝게 두고 바 배경은 투명하게 한다. (auto 를 쓰면 라이트 모드에서 어두운 아이콘이 어두운 배경 위에 나온다.)
+        enableEdgeToEdge(
+            statusBarStyle     = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_splash)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         renderBrandMark()
 

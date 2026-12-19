@@ -12,6 +12,10 @@ interface AlarmDao {
     @Query("SELECT * FROM alarms WHERE isEnabled = 1 AND weatherTrigger = 1")
     suspend fun getActiveWeatherAlarms(): List<AlarmEntity>
 
+    /** 켜져 있는 모든 알람 (날씨 연동 여부 무관). 재부팅·시간 변경 뒤 복원용. */
+    @Query("SELECT * FROM alarms WHERE isEnabled = 1")
+    suspend fun getEnabledAlarms(): List<AlarmEntity>
+
     @Query("SELECT * FROM alarms WHERE id = :id")
     suspend fun getAlarmById(id: Int): AlarmEntity?
 

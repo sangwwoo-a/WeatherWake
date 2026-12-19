@@ -22,8 +22,8 @@ android {
         // Google Play Target API 요구사항: 2026-08-31 부터 Android 16 (API 36)
         // 이상 타게팅 필수. 미달 시 업데이트 게시 불가.
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.2.8"
+        versionCode = 29
+        versionName = "1.2.9"
 
         buildConfigField(
             "String", "OWM_API_KEY",
@@ -48,6 +48,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            // R8 이 쓰지 않는 리소스도 함께 걷어낸다 (Play Console 권장).
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

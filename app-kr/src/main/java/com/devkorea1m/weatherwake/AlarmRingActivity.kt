@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import android.graphics.Color
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -18,12 +20,13 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 알람 UI 화면 (Fallback용).
+ * 알람이 울릴 때 보이는 화면.
  *
- * 주로 AlarmOverlayManager의 WindowManager 오버레이가 UI 표시를 담당.
- * 이 Activity는 다음 경우에 사용됨:
- * 1. SYSTEM_ALERT_WINDOW 권한이 없을 때 (fallback)
- * 2. 사용자가 화면 잠금 해제 후 알림을 탭했을 때
+ * AlarmService 알림의 fullScreenIntent 가 이 Activity 를 띄운다. setShowWhenLocked /
+ * setTurnScreenOn 덕분에 화면이 꺼진 잠금 상태에서도 화면을 켜고 잠금 화면 위에 나타나며,
+ * 잠금을 풀지 않고 끄기·5분 더를 누를 수 있다. (예전 SYSTEM_ALERT_WINDOW 오버레이 방식은
+ * Android 15 / Galaxy S25 대응 때 걷어냈다.)
+ * 전체 화면 알림 권한이 없으면 시스템이 알림으로만 보여 주고, 사용자가 알림을 탭하면 열린다.
  *
  * 흐름:
  *  - 끄기 버튼 → AlarmService로 ACTION_DISMISS 전송 → AlarmService가 소리·진동 정지 후
@@ -65,7 +68,12 @@ class AlarmRingActivity : AppCompatActivity() {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         )
 
-        enableEdgeToEdge()
+        // 앱 테마는 항상 어두운 색(Material3.Dark)이라, 기기가 라이트 모드여도 시스템 바 아이콘을
+        // 밝게 두고 바 배경은 투명하게 한다. (auto 를 쓰면 라이트 모드에서 어두운 아이콘이 어두운 배경 위에 나온다.)
+        enableEdgeToEdge(
+            statusBarStyle     = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
 
         super.onCreate(savedInstanceState)
         b = ActivityAlarmRingBinding.inflate(layoutInflater)
@@ -73,7 +81,9 @@ class AlarmRingActivity : AppCompatActivity() {
 
         // Edge-to-edge insets 처리
         ViewCompat.setOnApplyWindowInsetsListener(b.root) { view, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val systemBars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
             view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }

@@ -63,11 +63,21 @@ class WeatherCheckWorker(
             return Result.success()
         }
 
-        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm.hour, alarm.minute)
+        // 반복 요일을 반영한 "다음 실제 알람" 시각. (이전에는 요일을 무시해서 평일 알람의
+        // 체크가 토요일에 돌고, 맑으면 다음 체크가 안 잡혀 월요일 날씨를 아예 안 봤다.)
+        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm.hour, alarm.minute, alarm.repeatDays)
         val now = System.currentTimeMillis()
         Log.i(TAG, "  alarmMs=$alarmMs  now=$now  diff=${(alarmMs - now) / 60000}min")
         if (alarmMs <= now) {
             Log.w(TAG, "◂ EXIT success: alarm time already past")
+            return Result.success()
+        }
+        // 다음 알람이 아직 멀면(체크 창보다 30분 이상 일찍 돌았으면) 지금 판단하지 않고
+        // 알맞은 시각으로 다시 예약만 한다. 체크 사슬이 끊기지 않게 하는 안전장치.
+        val earlyLimitMs = TimeUnit.MINUTES.toMillis(AlarmConstants.WEATHER_CHECK_BEFORE_MIN + 30)
+        if (alarmMs - now > earlyLimitMs) {
+            Log.w(TAG, "◂ EXIT success: too early for next alarm, rescheduling check")
+            scheduleFor(context, alarm)
             return Result.success()
         }
 
@@ -107,7 +117,7 @@ class WeatherCheckWorker(
             }
         }
 
-        val diffMin = DateTimeUtils.minutesUntilAlarm(alarm.hour, alarm.minute)
+        val diffMin = (alarmMs - System.currentTimeMillis()) / 60_000
 
         // 실측 강수량 (mm/h). 제공자가 1h 필드를 생략하면 null (이슬비 3xx 등)
         val rainMmh = weather.rainMmh
@@ -141,8 +151,9 @@ class WeatherCheckWorker(
                     // 원문을 넣어서 "🧪 시뮬: 강우" 같은 내부 디버그 문구가 UI 에 노출되는
                     // 버그가 있었음.
                     val reasonCode = weather.conditionType.name
-                    AlarmScheduler.schedule(context, alarm, advance, reasonCode)
                     db.alarmDao().setMoved(alarm.id, true, reasonCode)
+                    AlarmScheduler.schedule(context, alarm, advance, reasonCode,
+                        scheduleWeatherCheck = false)
                 } else {
                     Log.i(TAG, "  → not advancing (conditions not all met)")
                 }
@@ -164,8 +175,9 @@ class WeatherCheckWorker(
                     // 원문을 넣어서 "🧪 시뮬: 강우" 같은 내부 디버그 문구가 UI 에 노출되는
                     // 버그가 있었음.
                     val reasonCode = weather.conditionType.name
-                    AlarmScheduler.schedule(context, alarm, advance, reasonCode)
                     db.alarmDao().setMoved(alarm.id, true, reasonCode)
+                    AlarmScheduler.schedule(context, alarm, advance, reasonCode,
+                        scheduleWeatherCheck = false)
                 } else {
                     Log.i(TAG, "  → not advancing (conditions not all met)")
                 }
@@ -174,8 +186,9 @@ class WeatherCheckWorker(
                 Log.i(TAG, "  CLEAR branch: isMoved=${alarm.isMoved} → " +
                         if (alarm.isMoved) "restoring original time" else "no-op")
                 if (alarm.isMoved) {
-                    AlarmScheduler.schedule(context, alarm, 0)
                     db.alarmDao().setMoved(alarm.id, false, "")
+                    AlarmScheduler.schedule(context, alarm.copy(isMoved = false, movedReason = ""), 0,
+                        scheduleWeatherCheck = false)
                 }
             }
         }
@@ -245,10 +258,17 @@ class WeatherCheckWorker(
          * 알람 [WEATHER_CHECK_BEFORE_MIN]분 전에 날씨 체크 1회 예약.
          * 실패 시 WorkManager가 [WORKER_BACKOFF_MIN]분 간격으로 재시도.
          */
-        fun scheduleFor(context: Context, alarm: AlarmEntity) {
+        fun scheduleFor(
+            context: Context,
+            alarm: AlarmEntity,
+            fromMs: Long = System.currentTimeMillis()
+        ) {
             if (!alarm.isEnabled || !alarm.weatherTrigger) return
 
-            val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm.hour, alarm.minute)
+            // 반복 요일 반영 + fromMs 이후의 다음 알람 기준으로 체크 시각을 잡는다.
+            val alarmMs = DateTimeUtils.nextAlarmTimeMs(
+                alarm.hour, alarm.minute, alarm.repeatDays, fromMs = fromMs
+            )
             val checkMs = alarmMs - TimeUnit.MINUTES.toMillis(AlarmConstants.WEATHER_CHECK_BEFORE_MIN)
             val delayMs = (checkMs - System.currentTimeMillis()).coerceAtLeast(0L)
 

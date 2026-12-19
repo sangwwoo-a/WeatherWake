@@ -48,7 +48,9 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleEnabled(alarm: AlarmEntity) = viewModelScope.launch {
-        val updated = alarm.copy(isEnabled = !alarm.isEnabled)
+        // 앞당김 상태는 켜고 끌 때 항상 초기화한다. 남아 있으면 다음 비 오는 날 Worker 가
+        // "이미 앞당겨짐" 으로 보고 앞당기지 않는다.
+        val updated = alarm.copy(isEnabled = !alarm.isEnabled, isMoved = false, movedReason = "")
         dao.update(updated)
         if (updated.isEnabled) {
             // AlarmScheduler.schedule 이 내부에서 weatherTrigger 기반 Worker 재예약 처리
@@ -60,11 +62,20 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleWeather(alarm: AlarmEntity) = viewModelScope.launch {
-        val updated = alarm.copy(weatherTrigger = !alarm.weatherTrigger)
+        // 날씨 연동을 끌 때 오늘 이미 앞당겨진 상태였다면 원래 시각으로 되돌린다.
+        val updated = alarm.copy(
+            weatherTrigger = !alarm.weatherTrigger,
+            isMoved        = false,
+            movedReason    = ""
+        )
         dao.update(updated)
         if (updated.isEnabled) {
-            if (updated.weatherTrigger) WeatherCheckWorker.scheduleFor(getApplication(), updated)
-            else WeatherCheckWorker.cancelFor(getApplication(), updated.id)
+            if (updated.weatherTrigger) {
+                WeatherCheckWorker.scheduleFor(getApplication(), updated)
+            } else {
+                WeatherCheckWorker.cancelFor(getApplication(), updated.id)
+                if (alarm.isMoved) AlarmScheduler.schedule(getApplication(), updated, 0)
+            }
         }
     }
 }
