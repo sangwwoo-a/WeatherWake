@@ -2,6 +2,7 @@ package com.devkorea1m.weatherwake
 
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
+import android.text.format.DateFormat
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.LayoutInflater
@@ -12,7 +13,11 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
+import com.devkorea1m.weatherwake.data.model.WeatherConditionType
 import com.devkorea1m.weatherwake.databinding.ItemAlarmBinding
+import com.devkorea1m.weatherwake.worker.CheckOutcome
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
+import java.util.Date
 
 class AlarmAdapter(
     private val onToggle: (AlarmEntity) -> Unit,
@@ -38,6 +43,9 @@ class AlarmAdapter(
         notifyDataSetChanged()
         onSelectionChanged(false, 0)
     }
+
+    /** 날씨 확인 결과는 알람 DB 밖에 있어 목록 비교로는 바뀐 걸 알 수 없다. 화면에 돌아올 때 다시 그린다. */
+    fun refreshCheckResults() = notifyDataSetChanged()
 
     // ── ViewHolder ────────────────────────────────────────────
     inner class ViewHolder(private val b: ItemAlarmBinding) : RecyclerView.ViewHolder(b.root) {
@@ -67,6 +75,11 @@ class AlarmAdapter(
             } else {
                 b.tvMoved.visibility = View.GONE
             }
+
+            // 마지막 날씨 확인 결과 (맑은 날에도 확인했다는 걸 보여 준다)
+            val check = lastCheckText(b.root.context, alarm)
+            b.tvLastCheck.text = check
+            b.tvLastCheck.visibility = if (check == null) View.GONE else View.VISIBLE
 
             // ── 선택 모드 UI ──────────────────────────────────
             val isSelected = alarm.id in selectedIds
@@ -150,6 +163,7 @@ class AlarmAdapter(
         b.tvWeatherStatus.alpha = contentAlpha
         b.switchWeather.alpha = contentAlpha
         b.tvMoved.alpha = contentAlpha
+        b.tvLastCheck.alpha = contentAlpha
         // switchEnabled, btnDelete는 알파 변경하지 않음 (항상 또렷하게)
     }
 
@@ -233,6 +247,30 @@ class AlarmAdapter(
             "RAIN" -> context.getString(R.string.moved_reason_card_rain)
             "SNOW" -> context.getString(R.string.moved_reason_card_snow)
             else -> context.getString(R.string.moved_reason_format, code)
+        }
+
+        /** 하루가 지난 확인 결과는 오늘 것으로 오해할 수 있어 보여 주지 않는다. */
+        private const val CHECK_VISIBLE_MS = 18L * 60 * 60 * 1000
+
+        /** "오전 5:30 날씨 확인 · 비·눈 예보 없음" 같은 한 줄. 보여 줄 결과가 없으면 null. */
+        private fun lastCheckText(context: android.content.Context, alarm: AlarmEntity): String? {
+            if (!alarm.isEnabled || !alarm.weatherTrigger) return null
+            val record = WeatherCheckLog.get(context, alarm.id) ?: return null
+            if (System.currentTimeMillis() - record.checkedAtMs !in 0..CHECK_VISIBLE_MS) return null
+
+            val isSnow = record.weather == WeatherConditionType.SNOW
+            val result = when (record.outcome) {
+                CheckOutcome.CLEAR -> context.getString(R.string.last_check_clear)
+                CheckOutcome.ADVANCED -> context.getString(
+                    if (isSnow) R.string.last_check_advanced_snow else R.string.last_check_advanced_rain,
+                    record.advanceMin
+                )
+                else -> context.getString(
+                    if (isSnow) R.string.last_check_not_advanced_snow else R.string.last_check_not_advanced_rain
+                )
+            }
+            val time = DateFormat.getTimeFormat(context).format(Date(record.checkedAtMs))
+            return context.getString(R.string.last_check_format, time, result)
         }
 
         /**

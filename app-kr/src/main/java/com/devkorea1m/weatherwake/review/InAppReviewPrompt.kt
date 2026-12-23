@@ -14,10 +14,11 @@ import java.time.LocalDate
  * 정하는 건 "언제 한 번 물어볼지" 뿐이다. Play 쪽에도 앱당 할당량이 있지만 그 할당량은
  * 앱에 알려주지 않기 때문에, 여기서 따로 세어 과하게 묻지 않도록 한다.
  *
- * 요청 조건
- *  - 날씨 때문에 앞당겨져 울린 알람이 [MIN_BOOSTED_WAKES] 번 이상 있었고
- *  - 앱을 [MIN_USE_DAYS] 일 이상 서로 다른 날에 열었고
- *  - 마지막 요청에서 [COOLDOWN_DAYS] 일이 지났을 때
+ * 언제 물을지는 [ReviewRules] 가 정한다.
+ *
+ * Play 가이드라인(developer.android.com/guide/playcore/in-app-review): 앱을 충분히 써 본 뒤에
+ * 요청하고, 과하게 요청하지 않고, 요청 전에 "마음에 드세요?" 같은 질문을 하지 않는다.
+ * 그래서 이 클래스 앞뒤로 어떤 안내 문구나 버튼도 두지 않는다.
  */
 class InAppReviewPrompt(context: Context) {
 
@@ -41,11 +42,23 @@ class InAppReviewPrompt(context: Context) {
             .apply()
     }
 
-    fun isDue(): Boolean {
-        if (prefs.getInt(KEY_BOOSTED_WAKES, 0) < MIN_BOOSTED_WAKES) return false
-        if (prefs.getInt(KEY_USE_DAYS, 0) < MIN_USE_DAYS) return false
-        return System.currentTimeMillis() - prefs.getLong(KEY_LAST_REQUEST_AT, 0L) >= COOLDOWN_MS
+    /** 알람을 듣고 "끄기" 로 끝낸 날. 하루에 알람이 여러 개여도 한 번만 센다. */
+    fun recordWakeDay() {
+        val today = LocalDate.now().toEpochDay()
+        if (prefs.getLong(KEY_LAST_WAKE_DAY, NOT_SET) == today) return
+        prefs.edit()
+            .putLong(KEY_LAST_WAKE_DAY, today)
+            .putInt(KEY_WAKE_DAYS, prefs.getInt(KEY_WAKE_DAYS, 0) + 1)
+            .apply()
     }
+
+    fun isDue(): Boolean = ReviewRules.isDue(
+        boostedWakes    = prefs.getInt(KEY_BOOSTED_WAKES, 0),
+        wakeDays        = prefs.getInt(KEY_WAKE_DAYS, 0),
+        useDays         = prefs.getInt(KEY_USE_DAYS, 0),
+        lastRequestAtMs = prefs.getLong(KEY_LAST_REQUEST_AT, 0L),
+        nowMs           = System.currentTimeMillis()
+    )
 
     /**
      * 조건이 맞으면 리뷰 흐름을 띄운다. 화면이 살아 있는 상태에서만 호출할 것.
@@ -69,18 +82,11 @@ class InAppReviewPrompt(context: Context) {
         const val TAG = "InAppReviewPrompt"
         const val PREFS_NAME = "in_app_review"
         const val KEY_BOOSTED_WAKES = "boosted_wakes"
+        const val KEY_WAKE_DAYS = "wake_days"
+        const val KEY_LAST_WAKE_DAY = "last_wake_day"
         const val KEY_USE_DAYS = "use_days"
         const val KEY_LAST_OPEN_DAY = "last_open_day"
         const val KEY_LAST_REQUEST_AT = "last_request_at"
         const val NOT_SET = Long.MIN_VALUE
-
-        /** 앞당겨진 알람 한 번이면 충분하다. 그날 아침이 앱이 제값을 한 순간이다. */
-        const val MIN_BOOSTED_WAKES = 1
-
-        /** 설치 당일 권한 안내만 보고 물어보는 일이 없도록. */
-        const val MIN_USE_DAYS = 2
-
-        const val COOLDOWN_DAYS = 90L
-        const val COOLDOWN_MS = COOLDOWN_DAYS * 24 * 60 * 60 * 1000
     }
 }

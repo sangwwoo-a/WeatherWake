@@ -9,6 +9,7 @@ import com.devkorea1m.weatherwake.data.nws.NwsWeatherProvider
 import com.devkorea1m.weatherwake.data.repository.WeatherRepository
 import com.devkorea1m.weatherwake.domain.RegionalWeatherProvider
 import com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
+import com.devkorea1m.weatherwake.worker.WeatherCheckNotifier
 
 class WeatherWakeApp : Application() {
 
@@ -58,6 +59,9 @@ class WeatherWakeApp : Application() {
             setSound(null, null)     // 소리도 Service에서 직접 제어
         }
         nm.createNotificationChannel(alarmChannel)
+
+        // 날씨 확인 결과 채널 — 소리·진동 없음. 알람 채널과 나눠 두어 따로 끌 수 있다.
+        WeatherCheckNotifier.createChannel(this)
     }
 
     companion object {

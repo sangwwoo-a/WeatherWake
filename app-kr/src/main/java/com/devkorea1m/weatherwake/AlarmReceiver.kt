@@ -7,6 +7,8 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.devkorea1m.weatherwake.data.db.AppDatabase
 import com.devkorea1m.weatherwake.util.AlarmScheduler
+import com.devkorea1m.weatherwake.util.LocationHelper
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,6 +63,13 @@ class AlarmReceiver : BroadcastReceiver() {
                     val dao = AppDatabase.getInstance(context).alarmDao()
                     val alarm = dao.getAlarmById(alarmId)
                     if (alarm != null && alarm.isEnabled) {
+                        // 날씨를 확인하지 못한 채 울렸으면 표시해 둔다 (메인 화면의 절전 예외 안내 근거).
+                        // 지역을 안 정해서 못 한 경우는 절전과 상관없으므로 뺀다.
+                        if (alarm.weatherTrigger && LocationHelper.getSavedLocation(context) != null &&
+                            WeatherCheckLog.forRing(context, alarm.id) == null) {
+                            WeatherCheckLog.markMissed(context)
+                        }
+
                         // 앞당김 상태 초기화 후 다음 발동을 원래 시각으로 재예약.
                         // 날씨 Worker 가 다음 날 90분 전에 다시 판단해서 필요 시 또 앞당김.
                         dao.setMoved(alarm.id, false, "")

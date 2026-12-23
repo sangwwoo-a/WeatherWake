@@ -1,2 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- 알람 90분 전 날씨 확인을 도즈 중에도 제시간에 시작하기 위한 수신기 -->
+        <receiver
+            android:name="com.devkorea1m.weatherwake.worker.WeatherCheckReceiver"
+            android:exported="false"/>
+    </application>
+
+</manifest>
