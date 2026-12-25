@@ -15,6 +15,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.devkorea1m.weatherwake.databinding.ActivityAlarmRingBinding
 import com.devkorea1m.weatherwake.util.AlarmScheduler
+import com.devkorea1m.weatherwake.worker.CheckOutcome
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -98,6 +100,11 @@ class AlarmRingActivity : AppCompatActivity() {
         // 앞당김 이유 표시
         if (isMoved && movedReason.isNotEmpty()) {
             b.tvReason.text = movedReasonRingText(movedReason)
+            b.tvReason.visibility = android.view.View.VISIBLE
+        } else if (runCatching { WeatherCheckLog.forRing(this, alarmId) }.getOrNull()?.outcome
+                == CheckOutcome.CLEAR) {
+            // 맑은 날에도 앱이 날씨를 보고 있었다는 걸 알 수 있게 한다.
+            b.tvReason.text = getString(R.string.message_woke_on_time_clear)
             b.tvReason.visibility = android.view.View.VISIBLE
         } else {
             b.tvReason.visibility = android.view.View.GONE

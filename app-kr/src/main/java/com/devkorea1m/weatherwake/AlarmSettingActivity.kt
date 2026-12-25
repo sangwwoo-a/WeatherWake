@@ -27,6 +27,9 @@ class AlarmSettingActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ALARM_ID = "alarm_id"
+
+        /** 결과 Intent: 저장한 알람이 날씨 연동인지 (Boolean) */
+        const val EXTRA_SAVED_WEATHER_LINKED = "saved_weather_linked"
     }
 
     private lateinit var b: ActivityAlarmSettingBinding
@@ -318,6 +321,8 @@ class AlarmSettingActivity : AppCompatActivity() {
     private fun persistAlarm(alarm: AlarmEntity) {
         if (editAlarmId != -1) viewModel.updateAlarm(alarm)
         else viewModel.addAlarm(alarm)
+        // 메인 화면이 이 알람에 필요한 권한만 이어서 묻도록 알려 준다.
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_SAVED_WEATHER_LINKED, alarm.weatherTrigger))
         finish()
     }
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림 작은 아이콘: 물방울이 뚫린 알람 시계.
+     안드로이드는 작은 아이콘의 색을 버리고 투명도만 쓴다. 배경이 꽉 찬 런처 아이콘을 넣으면
+     흰 네모로 보이므로, 배경 없이 흰색 하나로만 그린다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- 시계 몸통 (evenOdd 로 물방울 모양을 뚫는다) -->
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M12,5 A8,8 0 1,1 11.999,5 Z M12,8 C12,8 8.8,11.9 8.8,14.1 A3.2,3.2 0 0,0 15.2,14.1 C15.2,11.9 12,8 12,8 Z"/>
+    <!-- 양쪽 종 -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M3.2,6.4 L6.8,3.4 M20.8,6.4 L17.2,3.4"/>
+    <!-- 다리 -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M6.6,19 L5,20.8 M17.4,19 L19,20.8"/>
+</vector>

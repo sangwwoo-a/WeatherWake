@@ -2,15 +2,13 @@ package com.devkorea1m.weatherwake
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.AlarmManager
-import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -29,7 +27,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.data.model.WeatherConditionType
 import com.devkorea1m.weatherwake.data.repository.AppResult
 import com.devkorea1m.weatherwake.domain.Region
@@ -37,9 +38,12 @@ import com.devkorea1m.weatherwake.domain.WeatherSource
 import com.devkorea1m.weatherwake.databinding.ActivityMainBinding
 import com.devkorea1m.weatherwake.BuildConfig
 import com.devkorea1m.weatherwake.review.InAppReviewPrompt
+import com.devkorea1m.weatherwake.setup.SetupNotice
+import com.devkorea1m.weatherwake.setup.SetupStatus
 import com.devkorea1m.weatherwake.util.LatLon
 import com.devkorea1m.weatherwake.util.LocationHelper
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -52,13 +56,33 @@ class MainActivity : AppCompatActivity() {
     /** 이번 화면 세션에서 이미 리뷰를 물었는지 — onResume 마다 다시 묻지 않도록. */
     private var reviewRequestedThisSession = false
 
-    /** 첫 실행 권한 안내 시퀀스가 도는 중인지. 도는 동안에는 리뷰를 묻지 않는다. */
-    private var permissionFlowRunning = false
+    private val setupStatus by lazy { SetupStatus(this) }
+
+    /** 알람 저장 직후의 설정 안내가 도는 중인지. 도는 동안에는 리뷰도 안내 카드도 띄우지 않는다. */
+    private var setupRunning = false
+
+    /** 방금 저장한 알람이 날씨 연동인지 — 위치를 물을 필요가 있는지 판단한다. */
+    private var savedAlarmIsWeatherLinked = false
+
+    /** 정확한 알람 권한 설정 화면에 다녀오는 중인지. */
+    private var waitingForExactAlarmSettings = false
+
+    private var currentAlarms: List<AlarmEntity> = emptyList()
+
+    /** 알람 추가·편집 화면. 저장하고 돌아오면 그 알람에 필요한 설정만 이어서 묻는다. */
+    private val alarmEditor =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                startSetupAfterSave(
+                    result.data?.getBooleanExtra(AlarmSettingActivity.EXTRA_SAVED_WEATHER_LINKED, false) ?: false
+                )
+            }
+        }
 
     private val adapter = AlarmAdapter(
         onToggle        = { viewModel.toggleEnabled(it) },
         onWeatherToggle = { viewModel.toggleWeather(it) },
-        onEdit          = { startActivity(Intent(this, AlarmSettingActivity::class.java).apply {
+        onEdit          = { alarmEditor.launch(Intent(this, AlarmSettingActivity::class.java).apply {
             putExtra("alarm_id", it.id)
         })},
         onDelete = { alarm ->
@@ -75,19 +99,8 @@ class MainActivity : AppCompatActivity() {
     private val notifPermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             // 허용/거부 무관하게 다음 단계(정확한 알람 권한)로 진행
-            checkExactAlarmPermission()
+            askExactAlarmIfNeeded()
         }
-
-    // 위치 권한 요청 런처
-    private val locationPermLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            // 허용 여부 무관, 위치 단계 완료 → 다음 권한 단계(전체화면 intent)로
-            refreshWeatherCard()
-            checkFullScreenIntentPermission()
-        }
-
-    // 설정 화면에서 돌아왔는지 추적
-    private var waitingForFullScreenIntentPermission = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 앱 테마는 항상 어두운 색(Material3.Dark)이라, 기기가 라이트 모드여도 시스템 바 아이콘을
@@ -113,10 +126,21 @@ class MainActivity : AppCompatActivity() {
         setSupportActionBar(b.toolbar)
 
         b.rvAlarms.adapter = adapter
-        viewModel.alarms.observe(this) { adapter.submitList(it) }
+        viewModel.alarms.observe(this) {
+            currentAlarms = it
+            adapter.submitList(it)
+            refreshSetupNotice()
+        }
+        // 90분 안에 울릴 알람은 저장하자마자 날씨를 확인한다. 이 화면을 보는 중에 끝난 결과도
+        // 카드에 바로 보여 준다. 화면을 떠나 있던 동안의 결과는 onResume 에서 다시 그린다.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WeatherCheckLog.savedAlarmIds(this@MainActivity).collect(adapter::refreshCheckResult)
+            }
+        }
 
         b.fabAdd.setOnClickListener {
-            startActivity(Intent(this, AlarmSettingActivity::class.java))
+            alarmEditor.launch(Intent(this, AlarmSettingActivity::class.java))
         }
 
         b.btnLocation.setOnClickListener {
@@ -160,34 +184,36 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton(getString(R.string.action_cancel), null)
                 .show()
         }
-
-        // 권한 순서대로 요청: 전체화면(잠금화면 알람) → 알림 → 정확한 알람 → 위치
-        requestRequiredPermissions()
+        // 첫 실행에서는 아무 권한도 묻지 않는다. 알람을 저장할 때 그 알람에 필요한 것만 묻고
+        // (startSetupAfterSave), 나머지는 안내 카드로 하나씩 보여 준다 (refreshSetupNotice).
     }
 
     override fun onResume() {
         super.onResume()
-        // 전체화면 권한 설정 화면에서 돌아온 경우
-        if (waitingForFullScreenIntentPermission) {
-            waitingForFullScreenIntentPermission = false
-            checkNotificationPermission()
+        // 정확한 알람 권한 설정 화면에서 돌아온 경우 다음 단계로
+        if (waitingForExactAlarmSettings) {
+            waitingForExactAlarmSettings = false
+            askLocationIfNeeded()
         }
-        if (hasLocationPermission()) refreshWeatherCard()
+        refreshWeatherCard()
+        refreshSetupNotice()
+        // 화면을 떠나 있는 동안 날씨 확인이 돌았을 수 있으니 카드의 확인 결과를 다시 그린다.
+        adapter.refreshCheckResults()
         maybeRequestReview()
     }
 
     /**
-     * 리뷰 요청 — 조건(비·눈 때문에 알람이 일찍 울린 적이 있고 · 며칠 이상 사용 · 쿨다운 경과)이
-     * 맞을 때만 묻는다. 판단과 기록은 [InAppReviewPrompt] 안에 있다.
+     * 리뷰 요청 — 조건(비·눈 때문에 알람이 일찍 울렸거나 며칠 이상 알람으로 일어났고 · 쿨다운
+     * 경과)이 맞을 때만 묻는다. 판단과 기록은 [InAppReviewPrompt] 안에 있다.
      */
     private fun maybeRequestReview() {
-        if (reviewRequestedThisSession || permissionFlowRunning) return
+        if (reviewRequestedThisSession || setupRunning) return
         if (!reviewPrompt.isDue()) return
         lifecycleScope.launch {
             // 화면이 먼저 그려지고 날씨 카드가 채워질 틈을 준다. 그 사이에 사용자가
             // 다른 화면으로 넘어가면 묻지 않는다.
             delay(REVIEW_PROMPT_DELAY_MS)
-            if (isFinishing || isDestroyed) return@launch
+            if (isFinishing || isDestroyed || setupRunning) return@launch
             reviewRequestedThisSession = true
             reviewPrompt.requestIfDue(this@MainActivity)
         }
@@ -296,73 +322,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ─── 권한 순차 요청 ──────────────────────────────────
-    // 순서: ① 위치 → ② 전체화면 → ③ 알림 → ④ 정확한 알람 → ⑤ 배터리 최적화 예외
-    // 위치를 맨 앞에 둔 이유: 런타임 시스템 다이얼로그 (앱 화면 유지) 라서 사용자가
-    // 앱을 떠나지 않고 즉시 응답 가능. 나머지는 전부 시스템 설정 화면으로 이동하는
-    // 특수 권한이라 뒤로 배치 — 설치 직후 첫 인상에서 앱을 여러 번 떠나지 않게 함.
-    // 또한 위치 없으면 MainActivity 상단 날씨 카드가 동작 안 해 UX 로 "앱이 비어있음"
-    // 으로 느껴지므로 첫 단계에서 해결.
-    // SYSTEM_ALERT_WINDOW(오버레이) 권한은 표준 full-screen intent 경로 도입으로 더 이상 사용하지 않음.
+    // ─── 알람 저장 직후의 설정 안내 ───────────────────────
+    // 순서: ① 알림 → ② 정확한 알람 (Android 12 에서 꺼 둔 경우만) → ③ 날씨를 볼 지역
+    //
+    // 셋 다 방금 저장한 알람이 제대로 울리고 앞당겨지는 데 꼭 필요한 것이다. 이미 되어 있으면
+    // 건너뛰므로, 대부분의 기기에서는 처음 한 번 알림과 지역만 묻는다.
+    // 전체 화면 알림과 절전 예외는 여기서 묻지 않고 안내 카드로만 보여 준다.
 
-    private fun requestRequiredPermissions() {
-        permissionFlowRunning = true
-        ensureLocationPermission()
+    private fun startSetupAfterSave(weatherLinked: Boolean) {
+        setupRunning = true
+        savedAlarmIsWeatherLinked = weatherLinked
+        refreshSetupNotice()
+        askNotificationsIfNeeded()
     }
 
-    private fun checkFullScreenIntentPermission() {
-        // Android 14(UPSIDE_DOWN_CAKE)부터 USE_FULL_SCREEN_INTENT는 사용자가
-        // 설정에서 직접 허용해야 하는 특별 권한 (런타임 requestPermission 불가).
-        // 설치 직후 앱 첫 실행 시 가장 먼저 안내한다.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val nm = getSystemService(NotificationManager::class.java)
-            if (!nm.canUseFullScreenIntent()) {
-                AlertDialog.Builder(this)
-                    .setTitle(getString(R.string.message_full_screen_permission_title))
-                    .setMessage(getString(R.string.message_full_screen_permission_body))
-                    .setCancelable(false)
-                    .setPositiveButton(getString(R.string.action_allow_now)) { _, _ ->
-                        waitingForFullScreenIntentPermission = true
-                        startActivity(
-                            Intent(
-                                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                                Uri.parse("package:$packageName")
-                            )
-                        )
-                    }
-                    .setNegativeButton(getString(R.string.action_allow_later)) { _, _ -> checkNotificationPermission() }
-                    .show()
-                return
-            }
-        }
-        checkNotificationPermission()
-    }
-
-    private fun checkNotificationPermission() {
-        // 2단계: POST_NOTIFICATIONS (Android 13+)
-        //
-        // 시스템 권한 다이얼로그를 바로 띄우지 않고 우리 앱 다이얼로그로 **용도와
-        // 광고 비사용 약속** 을 먼저 설명 → 사용자가 시스템 다이얼로그에서
-        // 신뢰 기반으로 허용 결정을 내릴 수 있도록 한다. 요즘 앱들의 광고성 푸시
-        // 남용 때문에 맥락 없이 시스템 다이얼로그가 뜨면 거부부터 누르는 경향이
-        // 강하다는 테스터 피드백 반영.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
+    private fun askNotificationsIfNeeded() {
+        // 시스템 권한 창을 바로 띄우지 않고 용도와 광고 비사용 약속을 먼저 설명한다.
+        // 맥락 없이 시스템 창이 뜨면 거부부터 누르는 경향이 강하다는 테스터 피드백 반영.
+        if (canRequestNotificationPermission() && !setupStatus.wasAsked(SetupNotice.NOTIFICATION)) {
             showNotificationRationaleThenRequest()
         } else {
-            checkExactAlarmPermission()
+            askExactAlarmIfNeeded()
         }
     }
 
-    /**
-     * 알림 권한 사전 안내 다이얼로그 → 확인 시 시스템 권한 다이얼로그.
-     *
-     * "나중에" 를 누르거나 다이얼로그를 닫으면 권한 요청을 건너뛰고 다음 단계로
-     * 진행한다. 현재 버전에선 재촉하지 않는다 — 강요하지 않는 것 자체가 신뢰
-     * 메시지. 사용자가 필요성을 느끼면 설정에서 직접 켤 수 있다.
-     */
+    private fun canRequestNotificationPermission() =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+
+    /** 알림 권한 사전 안내 → 확인 시 시스템 권한 창. "나중에" 를 누르면 다음 단계로 넘어간다. */
     private fun showNotificationRationaleThenRequest() {
+        setupStatus.markAsked(SetupNotice.NOTIFICATION)
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.message_notif_rationale_title))
             .setMessage(getString(R.string.message_notif_rationale_body))
@@ -372,60 +363,130 @@ class MainActivity : AppCompatActivity() {
                     notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     // TIRAMISU 미만에선 권한 요청 불필요. 정상 경로상 도달하지 않지만 방어.
-                    checkExactAlarmPermission()
+                    askExactAlarmIfNeeded()
                 }
             }
             .setNegativeButton(getString(R.string.action_notif_rationale_later)) { _, _ ->
-                // 권한 요청 건너뛰고 다음 단계로 — 알람 자체는 이미 다른 채널로
-                // 작동하므로 앱은 문제없이 계속 사용 가능.
-                checkExactAlarmPermission()
+                askExactAlarmIfNeeded()
             }
             .show()
     }
 
-    private fun checkExactAlarmPermission() {
-        // 3단계: 정확한 알람 권한 (Android 12+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarmManager = getSystemService(AlarmManager::class.java)
-            if (!alarmManager.canScheduleExactAlarms()) {
-                AlertDialog.Builder(this)
-                    .setTitle(getString(R.string.message_exact_alarm_permission_title))
-                    .setMessage(getString(R.string.message_exact_alarm_permission_body))
-                    .setPositiveButton(getString(R.string.action_open_settings)) { _, _ ->
-                        startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                            Uri.parse("package:$packageName")))
-                    }
-                    .setNegativeButton(getString(R.string.action_allow_later)) { _, _ -> checkBatteryOptimization() }
-                    .show()
-                return
-            }
+    private fun askExactAlarmIfNeeded() {
+        // 이 권한이 없으면 알람 등록이 거부돼 아예 울리지 않는다. 그래서 저장할 때마다 확인한다.
+        // Android 13+ 는 USE_EXACT_ALARM 으로 자동 허용이라 이 창이 뜨지 않는다.
+        if (setupStatus.exactAlarmAllowed()) {
+            askLocationIfNeeded()
+            return
         }
-        checkBatteryOptimization()
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.message_exact_alarm_permission_title))
+            .setMessage(getString(R.string.message_exact_alarm_permission_body))
+            .setCancelable(false)
+            .setPositiveButton(getString(R.string.action_open_settings)) { _, _ ->
+                // 허용하면 시스템이 BootReceiver 를 깨워 켜 둔 알람을 모두 다시 등록한다.
+                waitingForExactAlarmSettings = openExactAlarmSettings()
+                if (!waitingForExactAlarmSettings) askLocationIfNeeded()
+            }
+            .setNegativeButton(getString(R.string.action_allow_later)) { _, _ -> askLocationIfNeeded() }
+            .show()
     }
 
-    private fun checkBatteryOptimization() {
-        // 4단계: 배터리 최적화 예외 — 없으면 시스템 절전으로 알람이 지연/누락될 수 있음
-        val pm = getSystemService(PowerManager::class.java)
-        if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
-            AlertDialog.Builder(this)
-                .setTitle(getString(R.string.message_battery_opt_title))
-                .setMessage(getString(R.string.message_battery_opt_body))
-                .setCancelable(false)
-                .setPositiveButton(getString(R.string.action_open_settings)) { _, _ ->
-                    runCatching {
-                        @SuppressLint("BatteryLife")
-                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                            .setData(Uri.parse("package:$packageName"))
-                        startActivity(intent)
-                    }
-                }
-                .setNegativeButton(getString(R.string.action_allow_later), null)
-                .setOnDismissListener { permissionFlowRunning = false }
-                .show()
+    private fun askLocationIfNeeded() {
+        if (savedAlarmIsWeatherLinked && !setupStatus.hasSavedLocation() &&
+            !setupStatus.wasAsked(SetupNotice.LOCATION)) {
+            showLocationChoice()
         } else {
-            permissionFlowRunning = false
+            finishSetup()
         }
-        // 권한 체인 종료. 위치는 맨 앞(requestRequiredPermissions → ensureLocationPermission)에서 이미 처리됨.
+    }
+
+    /** 날씨를 볼 지역 정하기. 위치 권한은 "현재 위치 사용" 을 고른 뒤에만 묻는다. */
+    private fun showLocationChoice() {
+        setupStatus.markAsked(SetupNotice.LOCATION)
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.setup_location_dialog_title))
+            .setMessage(getString(R.string.setup_location_dialog_body))
+            .setCancelable(false)
+            .setPositiveButton(getString(R.string.action_use_current_location)) { _, _ ->
+                finishSetup()
+                startActivity(Intent(this, LocationSettingActivity::class.java)
+                    .putExtra(LocationSettingActivity.EXTRA_DETECT_NOW, true))
+            }
+            .setNeutralButton(getString(R.string.action_choose_city)) { _, _ ->
+                finishSetup()
+                startActivity(Intent(this, LocationSettingActivity::class.java))
+            }
+            .setNegativeButton(getString(R.string.action_allow_later)) { _, _ -> finishSetup() }
+            .show()
+    }
+
+    private fun finishSetup() {
+        setupRunning = false
+        refreshSetupNotice()
+    }
+
+    // ─── 설정 안내 카드 ──────────────────────────────────
+
+    /** 켜 둔 알람에 영향을 주는 설정이 빠져 있으면 가장 중요한 것 하나만 보여 준다. */
+    private fun refreshSetupNotice() {
+        val notice = if (setupRunning) null else setupStatus.nextNotice(currentAlarms)
+        if (notice == null) {
+            b.cardSetup.visibility = View.GONE
+            return
+        }
+        b.tvSetupMessage.setText(
+            when (notice) {
+                SetupNotice.NOTIFICATION -> R.string.setup_notice_notification
+                SetupNotice.EXACT_ALARM  -> R.string.setup_notice_exact_alarm
+                SetupNotice.LOCATION     -> R.string.setup_notice_location
+                SetupNotice.FULL_SCREEN  -> R.string.setup_notice_full_screen
+                SetupNotice.BATTERY      -> R.string.setup_notice_battery
+            }
+        )
+        b.btnSetupAction.setText(
+            if (notice == SetupNotice.LOCATION) R.string.action_set_location else R.string.action_open_settings
+        )
+        b.btnSetupAction.setOnClickListener { openSetup(notice) }
+        b.btnSetupLater.setOnClickListener {
+            setupStatus.snooze(notice)
+            refreshSetupNotice()
+        }
+        b.cardSetup.visibility = View.VISIBLE
+    }
+
+    private fun openSetup(notice: SetupNotice) {
+        val packageUri = Uri.parse("package:$packageName")
+        when (notice) {
+            SetupNotice.NOTIFICATION -> openSettings(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
+            SetupNotice.EXACT_ALARM -> openExactAlarmSettings()
+            SetupNotice.LOCATION -> showLocationChoice()
+            SetupNotice.FULL_SCREEN ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    openSettings(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri))
+                }
+            SetupNotice.BATTERY -> {
+                @SuppressLint("BatteryLife")
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+                openSettings(intent)
+            }
+        }
+    }
+
+    private fun openExactAlarmSettings(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && openSettings(
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+        )
+
+    /** 일부 제조사 기기에는 특정 설정 화면이 없다. 없으면 앱이 죽지 않게 false 만 돌려준다. */
+    private fun openSettings(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 
     // ─── 권한 헬퍼 ───────────────────────────────────────
@@ -439,17 +500,6 @@ class MainActivity : AppCompatActivity() {
     private fun hasLocationPermission() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
-
-    private fun ensureLocationPermission() {
-        if (hasLocationPermission()) {
-            // 이미 허용됨 → 바로 다음 권한 단계로, 날씨 카드는 병렬로 갱신
-            refreshWeatherCard()
-            checkFullScreenIntentPermission()
-        } else {
-            // 런처의 onResult 에서 checkFullScreenIntentPermission 으로 체인 이어짐
-            locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }
-    }
 
     // ─── 날씨 카드 ────────────────────────────────────────
 

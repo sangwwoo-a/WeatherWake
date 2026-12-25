@@ -6,4 +6,20 @@
     <string name="advance_45min">45분</string>
     <string name="advance_one_hour">1시간</string>
     <string name="label_current_location_gps">현재 위치</string>
+    <!-- 날씨 확인 결과 알림 (소리 없음) -->
+    <string name="weather_check_channel_name">날씨 확인 결과</string>
+    <string name="weather_check_channel_desc">알람 전에 날씨를 확인한 결과를 소리 없이 알려 드려요</string>
+    <string name="weather_check_in_progress">알람 시각의 날씨를 확인하는 중…</string>
+    <string name="weather_check_title_clear">비·눈 예보가 없어요</string>
+    <string name="weather_check_text_clear">날씨를 확인했어요. 알람은 원래대로 %1$s에 울려요.</string>
+    <string name="weather_check_title_advanced_rain">비 예보로 알람을 %1$d분 당겼어요</string>
+    <string name="weather_check_title_advanced_snow">눈 예보로 알람을 %1$d분 당겼어요</string>
+    <string name="weather_check_text_advanced">%1$s 알람이 오늘은 %2$s에 울려요.</string>
+    <string name="weather_check_title_light_rain">약한 비 예보가 있어요</string>
+    <string name="weather_check_title_light_snow">약한 눈 예보가 있어요</string>
+    <string name="weather_check_text_below_threshold">정해 두신 기준보다 약해서 알람은 원래대로 %1$s에 울려요.</string>
+    <string name="weather_check_title_rain">비 예보가 있어요</string>
+    <string name="weather_check_title_snow">눈 예보가 있어요</string>
+    <string name="weather_check_text_advance_off">앞당김을 \'없음\'으로 두셔서 알람은 원래대로 %1$s에 울려요.</string>
+    <string name="weather_check_text_too_late">남은 시간이 짧아 앞당기지 못했어요. 알람은 원래대로 %1$s에 울려요.</string>
 </resources>

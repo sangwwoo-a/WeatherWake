@@ -248,6 +248,15 @@
             android:layout_marginTop="10dp"
             android:visibility="gone"/>
 
+        <!-- 마지막 날씨 확인 결과 (확인한 적 없으면 숨김) -->
+        <TextView android:id="@+id/tvLastCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="@color/text_secondary"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"/>
+
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

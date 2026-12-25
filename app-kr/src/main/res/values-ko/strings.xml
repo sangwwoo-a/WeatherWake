@@ -98,10 +98,7 @@
     <string name="message_error_occurred">오류가 발생했어요</string>
     <string name="message_overlay_permission_title">🔔 알람 표시 권한 필요</string>
     <string name="message_overlay_permission_body">화면이 꺼진 상태에서도 알람을 띄우려면\n\'다른 앱 위에 표시\' 권한이 필요합니다.\n\n설정 화면이 열리면 WeatherWake를 허용해 주세요.</string>
-    <string name="action_allow_now">지금 허용하기</string>
     <string name="action_allow_later">나중에</string>
-    <string name="message_full_screen_permission_title">⏰ 잠금화면 알람 권한 필요</string>
-    <string name="message_full_screen_permission_body">화면이 꺼진 상태에서 알람이 울릴 때 전체화면으로\n알람 끄기 화면을 표시하려면 권한이 필요합니다.\n\n설정 화면이 열리면 \'WeatherWake\'를 찾아\n\'전체 화면으로 표시\'를 허용해 주세요.</string>
     <string name="message_exact_alarm_permission_title">알람 권한 필요</string>
     <string name="message_exact_alarm_permission_body">정확한 시간에 알람을 울리려면 \'알람 및 리마인더\' 권한이 필요합니다.\n설정에서 허용해 주세요.</string>
 
@@ -112,7 +109,7 @@
       을 완화한다. 핵심은 "광고·마케팅에 안 쓴다" 는 명시적 약속.
     -->
     <string name="message_notif_rationale_title">🔔 알림 권한 안내</string>
-    <string name="message_notif_rationale_body">WeatherWake는 다음 용도로만 알림을 사용합니다.\n\n• 알람 울림 (잠금화면 표시)\n• 알람이 울리는 중임을 알려주는 시스템 알림\n• 날씨 앞당김 동작 안내\n\nWeatherWake는 광고·마케팅·프로모션 목적의 알림을 절대 보내지 않습니다.\n\n권한을 거부하셔도 알람 자체는 울리지만, 알림 센터 표시 등 일부 기능이 제한될 수 있어요.</string>
+    <string name="message_notif_rationale_body">WeatherWake는 다음 용도로만 알림을 사용합니다.\n\n• 알람 울림 (잠금화면 표시)\n• 알람이 울리는 중임을 알려주는 시스템 알림\n• 알람 전 날씨 확인 결과 (소리 없음)\n\nWeatherWake는 광고·마케팅·프로모션 목적의 알림을 절대 보내지 않습니다.\n\n허용하지 않으면 알람 소리는 나지만 끄기 버튼이 화면에 뜨지 않아요.</string>
     <string name="action_notif_rationale_proceed">확인하고 권한 요청</string>
     <string name="action_notif_rationale_later">나중에</string>
     <string name="dialog_weather_notice_title">이 알람에 설정된 내용</string>
@@ -133,8 +130,6 @@
     <string name="dialog_repeat_once">한 번만</string>
     <string name="dialog_weather_notice_warning">⚠ 네트워크·기기 전원 관리·OS 업데이트 등으로 날씨 조회가 지연되거나 실패할 수 있어요.\n\n중요한 일정에는 기기 기본 알람과 함께 쓰시길 권장합니다.</string>
     <string name="dialog_weather_notice_ok">이해했어요</string>
-    <string name="message_battery_opt_title">🔋 배터리 최적화 예외 (권장)</string>
-    <string name="message_battery_opt_body">알람 자체는 시스템이 정시에 깨워드려요.\n\n다만 알람 시각 90분 전에 날씨를 확인해 비·눈 감지 시 더 일찍 깨워주는 기능은 이 예외가 있어야 정확하게 동작합니다. (WeatherWake는 하루 알람당 딱 한 번만 날씨를 확인해 배터리 소모를 최소화합니다.)\n\n허용하지 않으면 날씨 앞당김이 몇 분 지연될 수 있어요.</string>
     <string name="action_open_settings">설정으로</string>
     <!-- 상단 날씨 카드 하단 출처 표시. 공급자 이름은 ClickableSpan 으로 링크화.
          MainActivity 가 좌표 기반 Region 판정 결과에 따라 아래 3개 중 하나를 주입. -->
@@ -247,4 +242,25 @@
     <string name="brand_name_prefix" translatable="false">DevKorea</string>
     <string name="brand_name_accent" translatable="false">1m</string>
     <string name="brand_url" translatable="false">https://devkorea1m.com</string>
+
+    <!-- 설정 안내 -->
+    <string name="setup_location_dialog_title">어느 지역 날씨를 볼까요?</string>
+    <string name="setup_location_dialog_body">알람 90분 전에 이 지역의 예보를 확인해요. 지역이 없으면 비나 눈이 와도 알람을 앞당길 수 없어요.\n\n현재 위치는 날씨를 확인하는 데만 써요.</string>
+    <string name="action_use_current_location">현재 위치 사용</string>
+    <string name="action_choose_city">도시 고르기</string>
+    <string name="action_set_location">지역 정하기</string>
+    <string name="setup_notice_notification">알림이 꺼져 있어요. 알람 소리는 나지만 끄기 버튼이 화면에 뜨지 않아요.</string>
+    <string name="setup_notice_exact_alarm">\'알람 및 리마인더\' 권한이 꺼져 있어 알람이 울리지 않아요. 켜 주세요.</string>
+    <string name="setup_notice_location">날씨를 볼 지역이 아직 없어요. 지역을 정해야 비·눈 오는 날 알람을 앞당길 수 있어요.</string>
+    <string name="setup_notice_full_screen">전체 화면 알림을 켜면 잠금 화면에서 바로 알람을 끌 수 있어요.</string>
+    <string name="setup_notice_battery">지난 알람은 날씨를 확인하지 못한 채 울렸어요. 배터리 최적화에서 빼 두면 확인이 더 안정적이에요. 인터넷 연결도 필요해요.</string>
+
+    <!-- 알람 카드의 마지막 날씨 확인 결과 -->
+    <string name="last_check_format">%1$s 날씨 확인 · %2$s</string>
+    <string name="last_check_clear">비·눈 예보 없음</string>
+    <string name="last_check_advanced_rain">비 예보로 %1$d분 앞당김</string>
+    <string name="last_check_advanced_snow">눈 예보로 %1$d분 앞당김</string>
+    <string name="last_check_not_advanced_rain">비 예보, 원래 시각 유지</string>
+    <string name="last_check_not_advanced_snow">눈 예보, 원래 시각 유지</string>
+    <string name="message_woke_on_time_clear">비·눈 예보가 없어 평소 시각에 깨워드렸어요</string>
 </resources>

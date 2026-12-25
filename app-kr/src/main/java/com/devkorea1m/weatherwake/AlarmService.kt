@@ -16,9 +16,13 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
+import com.devkorea1m.weatherwake.core.R as CoreR
 import com.devkorea1m.weatherwake.data.db.AppDatabase
 import com.devkorea1m.weatherwake.review.InAppReviewPrompt
 import com.devkorea1m.weatherwake.util.AlarmScheduler
+import com.devkorea1m.weatherwake.worker.CheckOutcome
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
+import com.devkorea1m.weatherwake.worker.WeatherCheckNotifier
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -80,6 +84,8 @@ class AlarmService : Service() {
         startForegroundWithNotification(currentAlarmId, isMoved, movedReason)
         playSound(currentSoundUri)
         playVibration()
+        // 같은 내용이 알람 화면에 나오므로 새벽에 남긴 "날씨 확인 결과" 알림은 지운다.
+        runCatching { WeatherCheckNotifier.cancel(this, currentAlarmId) }
         // AlarmRingActivity 실행은 startForegroundWithNotification()의 fullScreenIntent가 담당.
         // startActivity()를 별도로 호출하면 fullScreenIntent와 경합해 화면이 두 번 표시되는 버그 발생.
 
@@ -108,6 +114,8 @@ class AlarmService : Service() {
                 "SNOW" -> getString(R.string.message_woke_earlier_snow)
                 else   -> getString(R.string.message_woke_earlier, movedReason)
             }
+        } else if (checkedClear(alarmId)) {
+            getString(R.string.message_woke_on_time_clear)
         } else {
             getString(R.string.notification_alarm_ringing)
         }
@@ -145,7 +153,7 @@ class AlarmService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, WeatherWakeApp.CHANNEL_ALARM)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(CoreR.drawable.ic_stat_weatherwake)
             .setContentTitle("WeatherWake ⏰")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -174,6 +182,11 @@ class AlarmService : Service() {
         // 서비스는 계속 돌면서 소리/진동을 유지하므로 사용자는 알람을 놓치지 않는다.
     }
 
+    /** 이번 알람을 두고 날씨를 확인했고 비·눈 예보가 없었는지. 기록을 못 읽어도 알람은 울려야 한다. */
+    private fun checkedClear(alarmId: Int): Boolean = runCatching {
+        WeatherCheckLog.forRing(this, alarmId)?.outcome == CheckOutcome.CLEAR
+    }.getOrDefault(false)
+
     // ─── 방어적 foreground 보장 ──────────────────────────────────────
 
     /**
@@ -183,7 +196,7 @@ class AlarmService : Service() {
      */
     private fun ensureForeground() {
         val silentNotification = NotificationCompat.Builder(this, WeatherWakeApp.CHANNEL_ALARM)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(CoreR.drawable.ic_stat_weatherwake)
             .setContentTitle("WeatherWake")
             .setContentText(getString(R.string.notification_alarm_ending))
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -228,6 +241,9 @@ class AlarmService : Service() {
     // ─── 끄기 / 스누즈 ───────────────────────────────────────────────
 
     private fun dismissAlarm(intent: Intent? = null) {
+        // 실제로 울리던 알람을 "끄기" 로 끝낸 날만 센다 (리뷰를 언제 물어볼지에 쓴다).
+        if (currentAlarmId != -1) runCatching { InAppReviewPrompt(this).recordWakeDay() }
+
         ringtone?.stop()
         vibrator?.cancel()
         wakeLock?.takeIf { it.isHeld }?.release()
