@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
+import com.devkorea1m.weatherwake.core.R as CoreR
 import com.devkorea1m.weatherwake.data.db.AppDatabase
 import com.devkorea1m.weatherwake.review.InAppReviewPrompt
 import com.devkorea1m.weatherwake.util.AlarmScheduler
@@ -152,7 +153,7 @@ class AlarmService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, WeatherWakeApp.CHANNEL_ALARM)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(CoreR.drawable.ic_stat_weatherwake)
             .setContentTitle("WeatherWake ⏰")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -195,7 +196,7 @@ class AlarmService : Service() {
      */
     private fun ensureForeground() {
         val silentNotification = NotificationCompat.Builder(this, WeatherWakeApp.CHANNEL_ALARM)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(CoreR.drawable.ic_stat_weatherwake)
             .setContentTitle("WeatherWake")
             .setContentText(getString(R.string.notification_alarm_ending))
             .setPriority(NotificationCompat.PRIORITY_LOW)

@@ -47,6 +47,12 @@ class AlarmAdapter(
     /** 날씨 확인 결과는 알람 DB 밖에 있어 목록 비교로는 바뀐 걸 알 수 없다. 화면에 돌아올 때 다시 그린다. */
     fun refreshCheckResults() = notifyDataSetChanged()
 
+    /** 화면이 켜진 채 [alarmId] 의 확인이 끝났을 때 그 카드만 다시 그린다. */
+    fun refreshCheckResult(alarmId: Int) {
+        val index = currentList.indexOfFirst { it.id == alarmId }
+        if (index >= 0) notifyItemChanged(index)
+    }
+
     // ── ViewHolder ────────────────────────────────────────────
     inner class ViewHolder(private val b: ItemAlarmBinding) : RecyclerView.ViewHolder(b.root) {
 

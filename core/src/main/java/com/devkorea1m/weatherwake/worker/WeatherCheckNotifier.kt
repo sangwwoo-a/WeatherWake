@@ -92,7 +92,7 @@ object WeatherCheckNotifier {
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_stat_weatherwake)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -114,7 +114,7 @@ object WeatherCheckNotifier {
     /** API 30 이하에서 WorkManager 가 급한 작업을 포그라운드 서비스로 돌릴 때 필요한 알림. */
     fun progressNotification(context: Context): Notification =
         NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_stat_weatherwake)
             .setContentTitle(context.getString(R.string.weather_check_in_progress))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)

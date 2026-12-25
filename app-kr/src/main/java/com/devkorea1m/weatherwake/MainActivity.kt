@@ -27,7 +27,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.data.model.WeatherConditionType
 import com.devkorea1m.weatherwake.data.repository.AppResult
@@ -41,6 +43,7 @@ import com.devkorea1m.weatherwake.setup.SetupStatus
 import com.devkorea1m.weatherwake.util.LatLon
 import com.devkorea1m.weatherwake.util.LocationHelper
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -127,6 +130,13 @@ class MainActivity : AppCompatActivity() {
             currentAlarms = it
             adapter.submitList(it)
             refreshSetupNotice()
+        }
+        // 90분 안에 울릴 알람은 저장하자마자 날씨를 확인한다. 이 화면을 보는 중에 끝난 결과도
+        // 카드에 바로 보여 준다. 화면을 떠나 있던 동안의 결과는 onResume 에서 다시 그린다.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WeatherCheckLog.savedAlarmIds(this@MainActivity).collect(adapter::refreshCheckResult)
+            }
         }
 
         b.fabAdd.setOnClickListener {
