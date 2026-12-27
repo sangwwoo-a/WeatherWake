@@ -109,7 +109,7 @@
       을 완화한다. 핵심은 "광고·마케팅에 안 쓴다" 는 명시적 약속.
     -->
     <string name="message_notif_rationale_title">🔔 알림 권한 안내</string>
-    <string name="message_notif_rationale_body">WeatherWake는 다음 용도로만 알림을 사용합니다.\n\n• 알람 울림 (잠금화면 표시)\n• 알람이 울리는 중임을 알려주는 시스템 알림\n• 알람 전 날씨 확인 결과 (소리 없음)\n\nWeatherWake는 광고·마케팅·프로모션 목적의 알림을 절대 보내지 않습니다.\n\n허용하지 않으면 알람이 울리면 앱을 열어야 끌 수 있어요.</string>
+    <string name="message_notif_rationale_body">WeatherWake는 다음 용도로만 알림을 사용합니다.\n\n• 알람 울림 (잠금화면 표시)\n• 알람이 울리는 중임을 알려주는 시스템 알림\n• 알람 전 날씨 확인 결과 (소리 없음)\n\nWeatherWake는 광고·마케팅·프로모션 목적의 알림을 절대 보내지 않습니다.\n\n허용하지 않으면 알람이 울릴 때 앱을 열어야 끌 수 있어요.</string>
     <string name="action_notif_rationale_proceed">확인하고 권한 요청</string>
     <string name="action_notif_rationale_later">나중에</string>
     <string name="dialog_weather_notice_title">이 알람에 설정된 내용</string>
