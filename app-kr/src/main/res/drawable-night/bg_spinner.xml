@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item>
+        <com.devkorea1m.weatherwake.PencilDrawable
+            android:color="@color/line"
+            app:lineWidth="1.8dp"
+            app:outline="bottom"/>
+    </item>
+    <item
+        android:width="28dp"
+        android:height="28dp"
+        android:gravity="end|center_vertical"
+        android:drawable="@drawable/ic_expand_ink"/>
+</layer-list>

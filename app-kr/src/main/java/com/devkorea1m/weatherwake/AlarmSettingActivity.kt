@@ -1,29 +1,24 @@
 package com.devkorea1m.weatherwake
 
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.databinding.ActivityAlarmSettingBinding
+import com.devkorea1m.weatherwake.databinding.DialogWeatherNoticeBinding
 import com.devkorea1m.weatherwake.domain.Region
 import com.devkorea1m.weatherwake.sound.SoundPickerActivity
 import com.devkorea1m.weatherwake.util.currentRegion
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
 import com.devkorea1m.weatherwake.weather.WeatherRainActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
-class AlarmSettingActivity : AppCompatActivity() {
+class AlarmSettingActivity : PaperActivity() {
 
     companion object {
         const val EXTRA_ALARM_ID = "alarm_id"
@@ -71,31 +66,19 @@ class AlarmSettingActivity : AppCompatActivity() {
     private var pendingSnowSensitivity = 2
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 앱 테마는 항상 어두운 색(Material3.Dark)이라, 기기가 라이트 모드여도 시스템 바 아이콘을
-        // 밝게 두고 바 배경은 투명하게 한다. (auto 를 쓰면 라이트 모드에서 어두운 아이콘이 어두운 배경 위에 나온다.)
-        enableEdgeToEdge(
-            statusBarStyle     = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        enablePaperEdgeToEdge()
         super.onCreate(savedInstanceState)
         b = ActivityAlarmSettingBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        ViewCompat.setOnApplyWindowInsetsListener(b.root) { view, insets ->
-            val systemBars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        b.root.padForSystemBars(withKeyboard = true)
 
-        setSupportActionBar(b.toolbarSetting)
-        b.toolbarSetting.setNavigationOnClickListener { finish() }
+        b.toolbar.drawTitleWithPencil()
+        b.toolbar.setNavigationOnClickListener { finish() }
 
         editAlarmId = intent.getIntExtra(EXTRA_ALARM_ID, -1)
 
         setDayChips(0b0111110)   // 신규 알람 기본값: 주중(월~금)만 선택
-        applyDayChipColors()
         setupNoRepeatChip()
 
         // 날씨 스위치 → 버튼 텍스트 토글
@@ -163,20 +146,6 @@ class AlarmSettingActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyDayChipColors() {
-        val red   = Color.parseColor("#E53935")
-        val blue  = Color.parseColor("#1E88E5")
-        val white = getColor(R.color.white)
-        b.chipSun.setTextColor(ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(white, red)
-        ))
-        b.chipSat.setTextColor(ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(white, blue)
-        ))
-    }
-
     private fun getRepeatDays(): Int {
         if (b.chipNoRepeat.isChecked) return 0
         val chips = listOf(b.chipSun, b.chipMon, b.chipTue, b.chipWed, b.chipThu, b.chipFri, b.chipSat)
@@ -237,58 +206,32 @@ class AlarmSettingActivity : AppCompatActivity() {
     }
 
     private fun showWeatherNoticeDialog(alarm: AlarmEntity) {
-        val checkTime        = formatTimeOfDay(alarm.hour, alarm.minute, minusMinutes = 90)
-        val alarmTime        = formatTimeOfDay(alarm.hour, alarm.minute, minusMinutes = 0)
-        val rainAdvancedTime = formatTimeOfDay(alarm.hour, alarm.minute, minusMinutes = alarm.rainAdvanceMin)
-        val snowAdvancedTime = formatTimeOfDay(alarm.hour, alarm.minute, minusMinutes = alarm.snowAdvanceMin)
-        val repeatLabel      = formatRepeatLabel(alarm.repeatDays)
-        // 현재 저장된 좌표 기준 지역을 판정해 "한국 기상청 / 미국 NWS / OpenWeatherMap 단독"
-        // 셋 중 맞는 본문 리소스 선택. 해외 여행 중 알람 수정하는 경우도 정확히 반영됨.
-        val bodyResId = when (currentRegion(this)) {
+        val time = ClockText.at(alarm.hour, alarm.minute)
+        val notice = DialogWeatherNoticeBinding.inflate(layoutInflater)
+        notice.tvNoticeAmPm.text = ClockText.amPm(this, time)
+        notice.tvNoticeTime.text = ClockText.time(time)
+        notice.tvNoticeName.text = SpannableStringBuilder(alarm.label).apply {
+            setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(getColor(R.color.ink)), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(" · ").append(formatRepeatLabel(alarm.repeatDays))
+        }
+        // 지금 저장된 지역에 따라 날씨를 가져오는 곳이 다르다. 해외에서 알람을 고칠 때도 맞게 나온다.
+        notice.tvNoticeBody.setText(when (currentRegion(this)) {
             Region.KR    -> R.string.dialog_weather_notice_body_kr
             Region.US    -> R.string.dialog_weather_notice_body_us
             Region.OTHER -> R.string.dialog_weather_notice_body_global
-        }
-        val body = getString(
-            bodyResId,
-            checkTime,              // %1$s — 날씨 체크 시점 (알람 90분 전)
-            alarmTime,              // %2$s — 알람 발동 시각 (원래 시각)
-            rainAdvancedTime,       // %3$s — 비 감지 시 울릴 시각
-            snowAdvancedTime,       // %4$s — 눈 감지 시 울릴 시각
-            alarm.rainAdvanceMin,   // %5$d — 비 앞당김 분
-            alarm.snowAdvanceMin,   // %6$d — 눈 앞당김 분
-            repeatLabel,            // %7$s — 반복 패턴 ("매일"/"평일(월~금)"/"월·수·금"/"한 번만" 등)
-            alarm.label             // %8$s — 알람명
+        })
+
+        showPaperDialog(
+            title = getString(R.string.dialog_weather_notice_title),
+            content = notice.root,
+            cancelable = false,
+            buttons = listOf(
+                DialogButton(R.string.dialog_weather_notice_ok, primary = true) { persistAlarm(alarm) },
+                // 자세한 설명은 이 창 위에 겹쳐 연다.
+                DialogButton(R.string.dialog_weather_notice_learn_more, keepsOpen = true) { showAdvanceDetailDialog(alarm) },
+            ),
         )
-
-        // 커스텀 레이아웃으로 제목/본문 색 반전 + 경고 섹션 노란색 표시
-        val view = layoutInflater.inflate(R.layout.dialog_weather_notice, null)
-        view.findViewById<android.widget.TextView>(R.id.tvNoticeTitle)
-            .setText(R.string.dialog_weather_notice_title)
-        view.findViewById<android.widget.TextView>(R.id.tvNoticeBody)
-            .text = highlightLabelOccurrences(body, alarm.label)
-        view.findViewById<android.widget.TextView>(R.id.tvNoticeWarning)
-            .setText(R.string.dialog_weather_notice_warning)
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setView(view)
-            .setCancelable(false)
-            .setNeutralButton(R.string.dialog_weather_notice_learn_more, null)  // 수동 핸들링 (자동 dismiss 방지)
-            .setPositiveButton(R.string.dialog_weather_notice_ok) { _, _ ->
-                persistAlarm(alarm)
-            }
-            .create()
-
-        dialog.setOnShowListener {
-            // "자세히 알아보기" 버튼은 상세 다이얼로그를 열되, 이 메인 다이얼로그는 유지.
-            // MaterialAlertDialog 는 기본적으로 버튼 클릭 시 자동 dismiss 되지만,
-            // show() 이후 직접 리스너를 덮어쓰면 자동 dismiss 가 비활성화됨.
-            dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
-                showAdvanceDetailDialog(alarm)
-            }
-        }
-
-        dialog.show()
     }
 
     /**
@@ -311,11 +254,11 @@ class AlarmSettingActivity : AppCompatActivity() {
             formatRepeatLabel(alarm.repeatDays),  // %7$s
             alarm.label             // %8$s
         )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_weather_notice_detail_title)
-            .setMessage(highlightLabelOccurrences(detailBody, alarm.label))
-            .setPositiveButton(R.string.dialog_weather_notice_detail_close, null)
-            .show()
+        showPaperDialog(
+            title = getString(R.string.dialog_weather_notice_detail_title),
+            message = highlightLabelOccurrences(detailBody, alarm.label),
+            buttons = listOf(DialogButton(R.string.dialog_weather_notice_detail_close, primary = true)),
+        )
     }
 
     private fun persistAlarm(alarm: AlarmEntity) {
@@ -327,15 +270,14 @@ class AlarmSettingActivity : AppCompatActivity() {
     }
 
     /**
-     * 다이얼로그 본문에서 알람명(label) 위치를 primary_blue 로 강조.
+     * 다이얼로그 본문에서 알람명(label) 위치를 굵게 강조.
      * 문자열 리소스에서 %8$s 앞뒤로 \u200B(zero-width space) 마커를 씌워놨기 때문에,
-     * 마커 페어 사이의 구간만 색칠하면 "알람" 같은 공통 단어가 label 로 설정돼도
+     * 마커 페어 사이의 구간만 굵게 하면 "알람" 같은 공통 단어가 label 로 설정돼도
      * 본문 내 다른 "알람" 들은 건드리지 않는다.
      */
     private fun highlightLabelOccurrences(body: String, label: String): CharSequence {
-        val spannable = android.text.SpannableStringBuilder(body)
+        val spannable = SpannableStringBuilder(body)
         if (label.isBlank()) return spannable
-        val color = androidx.core.content.ContextCompat.getColor(this, R.color.primary_blue)
         val marker = '\u200B'
         var i = 0
         while (i < body.length) {
@@ -345,9 +287,9 @@ class AlarmSettingActivity : AppCompatActivity() {
             if (end < 0) break
             // [start+1 .. end) 구간이 실제 label 본문. 마커 자체는 invisible 이라 남겨둬도 무방.
             spannable.setSpan(
-                android.text.style.ForegroundColorSpan(color),
+                StyleSpan(Typeface.BOLD),
                 start + 1, end,
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             )
             i = end + 1
         }
@@ -384,18 +326,7 @@ class AlarmSettingActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * "알람 시각 - minusMinutes" 의 시각을 "오전/오후 H:MM" 형식으로 반환.
-     * 자정 걸쳐 전날로 넘어가는 경우에도 시각만 표시 (예: 00:30 알람 - 90 → "오후 11:00").
-     */
-    private fun formatTimeOfDay(hour: Int, minute: Int, minusMinutes: Int): String {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            add(Calendar.MINUTE, -minusMinutes)
-        }
-        return SimpleDateFormat("a h:mm", Locale.getDefault()).format(cal.time)
-    }
+    /** 알람 시각에서 [minusMinutes] 를 뺀 시각. 전날로 넘어가도 시각만 보여 준다 ("오전 12:30" - 90 → "오후 11:00"). */
+    private fun formatTimeOfDay(hour: Int, minute: Int, minusMinutes: Int): String =
+        ClockText.full(this, ClockText.at(hour, minute) - minusMinutes * 60_000L)
 }

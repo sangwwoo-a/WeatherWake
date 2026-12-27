@@ -1,86 +1,105 @@
 package com.devkorea1m.weatherwake.sound
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.devkorea1m.weatherwake.PaperLine
+import com.devkorea1m.weatherwake.R
 import com.devkorea1m.weatherwake.databinding.ItemSoundBinding
 
-class SoundListAdapter(
-    private val context: Context,
-    private val sounds: List<AlarmSound>,
-    selectedUri: String,
-    private val onSelect: (AlarmSound) -> Unit
-) : RecyclerView.Adapter<SoundListAdapter.VH>() {
+/** 알람음 목록. 무엇을 보일지는 [soundRows] 가 정하고 여기서는 그리기만 한다. */
+class SoundListAdapter(private val onTap: (AlarmSound) -> Unit) :
+    ListAdapter<SoundRow, RecyclerView.ViewHolder>(Diff) {
 
-    // 선택된 position 추적 (전체 갱신 없이 해당 셀만 업데이트)
-    private var selectedPos: Int = sounds.indexOfFirst { it.id == selectedUri }
+    private class HeaderHolder(val text: TextView) : RecyclerView.ViewHolder(text)
+    private class ItemHolder(val b: ItemSoundBinding) : RecyclerView.ViewHolder(b.root)
 
-    // 현재 재생 중인 position 추적
-    private var playingPos: Int = -1
+    override fun getItemViewType(position: Int) = if (getItem(position) is SoundRow.Header) TYPE_HEADER else TYPE_ITEM
 
-    inner class VH(val b: ItemSoundBinding) : RecyclerView.ViewHolder(b.root)
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_HEADER) {
+            HeaderHolder(inflater.inflate(R.layout.item_sound_header, parent, false) as TextView)
+        } else {
+            ItemHolder(ItemSoundBinding.inflate(inflater, parent, false))
+        }
+    }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-        VH(ItemSoundBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val row = getItem(position)) {
+            is SoundRow.Header -> (holder as HeaderHolder).text.setText(row.title)
+            is SoundRow.Item -> bindItem((holder as ItemHolder).b, row)
+        }
+    }
 
-    override fun getItemCount() = sounds.size
-
-    override fun onBindViewHolder(holder: VH, position: Int) {
-        val sound = sounds[position]
-        holder.b.tvSoundName.text   = sound.name
-        holder.b.radioBtn.isChecked = position == selectedPos
-        holder.b.btnPreview.setImageResource(
-            if (position == playingPos) android.R.drawable.ic_media_pause
-            else                        android.R.drawable.ic_media_play
+    private fun bindItem(b: ItemSoundBinding, row: SoundRow.Item) {
+        val context = b.root.context
+        b.root.background = CardPieceDrawable(context, row.isFirst, row.isLast)
+        b.root.isSelected = row.isSelected
+        b.root.setOnClickListener { onTap(row.sound) }
+        b.tvSoundName.text = row.sound.name
+        b.tvSoundName.typeface = ResourcesCompat.getFont(
+            context, if (row.isSelected) R.font.text_heavy else R.font.text_regular
         )
+        b.tvSoundDescription.isVisible = row.sound.uri.isEmpty()
+        b.ivPlaying.isVisible = row.isPlaying
+    }
 
-        // 행 클릭 → 선택
-        holder.itemView.setOnClickListener {
-            val prev = selectedPos
-            selectedPos = position
-            if (prev != -1) notifyItemChanged(prev)   // 이전 선택 해제
-            notifyItemChanged(position)                // 새 선택 표시
-
-            onSelect(sound)
-            stopPreviewInternal()
+    private object Diff : DiffUtil.ItemCallback<SoundRow>() {
+        override fun areItemsTheSame(old: SoundRow, new: SoundRow) = when {
+            old is SoundRow.Header && new is SoundRow.Header -> old.title == new.title
+            old is SoundRow.Item && new is SoundRow.Item -> old.sound.uri == new.sound.uri
+            else -> false
         }
-
-        // 미리듣기 버튼 → 재생/정지 토글
-        holder.b.btnPreview.setOnClickListener {
-            val playing = PreviewPlayer.toggle(
-                context = context,
-                sound   = sound,
-                onStop  = { onPreviewStop() }
-            )
-            val prev = playingPos
-            playingPos = if (playing) position else -1
-            if (prev != -1) notifyItemChanged(prev)   // 이전 재생 아이콘 갱신
-            notifyItemChanged(position)                // 현재 아이콘 갱신
-        }
+        override fun areContentsTheSame(old: SoundRow, new: SoundRow) = old == new
     }
 
-    /** PreviewPlayer 재생 완료 콜백 */
-    private fun onPreviewStop() {
-        val prev = playingPos
-        playingPos = -1
-        if (prev != -1) notifyItemChanged(prev)
+    private companion object {
+        const val TYPE_HEADER = 0
+        const val TYPE_ITEM = 1
+    }
+}
+
+/** 여러 줄이 이어져 둥근 카드 한 장으로 보이게, 줄마다 카드의 자기 몫만 그린다. */
+private class CardPieceDrawable(
+    context: Context,
+    private val isFirst: Boolean,
+    private val isLast: Boolean,
+) : Drawable() {
+    private val density = context.resources.displayMetrics.density
+    private val radius = 14 * density
+    private val stroke = 1.5f * density
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.card) }
+    private val line = PaperLine(context, R.color.line_soft, 1.5f)
+
+    override fun draw(canvas: Canvas) {
+        val half = stroke / 2
+        val left = bounds.left + half
+        val right = bounds.right - half
+        // 첫 줄이 아니면 위쪽을, 마지막 줄이 아니면 아래쪽을 칸 밖까지 늘려 모서리와 가로선이 안 보이게 한다.
+        val top = bounds.top + if (isFirst) half else -2 * radius
+        val bottom = bounds.bottom + if (isLast) -half else 2 * radius
+        canvas.save()
+        canvas.clipRect(bounds)
+        canvas.drawRoundRect(left, top, right, bottom, radius, radius, fill)
+        line.drawRoundRect(canvas, left, top, right, bottom, radius)
+        if (!isLast) line.draw(canvas, left, bounds.bottom - half, right, bounds.bottom - half)
+        canvas.restore()
     }
 
-    /** 탭 전환 등 외부에서 중단 요청 */
-    fun stopIfPlaying() {
-        if (sounds.any { it.id == PreviewPlayer.currentId }) {
-            PreviewPlayer.stop()
-            val prev = playingPos
-            playingPos = -1
-            if (prev != -1) notifyItemChanged(prev)
-        }
-    }
-
-    private fun stopPreviewInternal() {
-        val prev = playingPos
-        playingPos = -1
-        PreviewPlayer.stop()
-        if (prev != -1) notifyItemChanged(prev)
-    }
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

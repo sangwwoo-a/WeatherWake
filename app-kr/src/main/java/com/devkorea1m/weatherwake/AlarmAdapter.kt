@@ -1,14 +1,17 @@
 package com.devkorea1m.weatherwake
 
+import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
-import android.text.format.DateFormat
+import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -16,8 +19,9 @@ import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.data.model.WeatherConditionType
 import com.devkorea1m.weatherwake.databinding.ItemAlarmBinding
 import com.devkorea1m.weatherwake.worker.CheckOutcome
+import com.devkorea1m.weatherwake.worker.CheckRecord
+import com.devkorea1m.weatherwake.worker.MovedTime
 import com.devkorea1m.weatherwake.worker.WeatherCheckLog
-import java.util.Date
 
 class AlarmAdapter(
     private val onToggle: (AlarmEntity) -> Unit,
@@ -57,78 +61,56 @@ class AlarmAdapter(
     inner class ViewHolder(private val b: ItemAlarmBinding) : RecyclerView.ViewHolder(b.root) {
 
         fun bind(alarm: AlarmEntity) {
-            val hour12 = if (alarm.hour % 12 == 0) 12 else alarm.hour % 12
-            val amPm   = if (alarm.hour < 12) "AM" else "PM"
-            b.tvAmPm.text = amPm
-            b.tvTime.text = "%02d:%02d".format(hour12, alarm.minute)
-            b.tvLabel.text = if (alarm.label.isEmpty()) b.root.context.getString(R.string.label_default_alarm_label) else alarm.label
-            b.tvDays.text  = buildDaysSpan(b.tvDays.context, alarm.repeatDays)
+            val context = b.root.context
+            val label = alarm.label.ifEmpty { context.getString(R.string.label_default_alarm_label) }
+            val timeMs = ClockText.at(alarm.hour, alarm.minute)
+            b.tvAmPm.text = ClockText.amPm(context, timeMs)
+            b.tvTime.text = ClockText.time(timeMs)
+            b.tvLabel.text = labelAndDays(context, label, alarm.repeatDays)
 
-            // 날씨연동 ON 뱃지 + 민감도 요약
-            if (alarm.weatherTrigger) {
-                b.tvWeatherBadge.visibility = View.VISIBLE
-                b.tvSensitivitySummary.visibility = View.VISIBLE
-                b.tvSensitivitySummary.text = buildSensitivitySummary(b.root.context, alarm)
-            } else {
-                b.tvWeatherBadge.visibility = View.GONE
-                b.tvSensitivitySummary.visibility = View.GONE
-            }
+            // 날씨 연동 + 민감도 요약
+            b.tvSensitivitySummary.visibility = if (alarm.weatherTrigger) View.VISIBLE else View.GONE
+            b.tvSensitivitySummary.text = buildSensitivitySummary(context, alarm)
 
-            // 앞당겨진 경우 이유 표시. 한 번만 울리는 알람은 끄면 꺼진 채 isMoved 가 남으므로 켜진 것만 본다.
-            if (alarm.isEnabled && alarm.isMoved && alarm.movedReason.isNotEmpty()) {
-                b.tvMoved.text = movedReasonCardText(b.root.context, alarm.movedReason)
-                b.tvMoved.visibility = View.VISIBLE
-            } else {
-                b.tvMoved.visibility = View.GONE
-            }
-
-            // 마지막 날씨 확인 결과 (맑은 날에도 확인했다는 걸 보여 준다)
-            val check = lastCheckText(b.root.context, alarm)
-            b.tvLastCheck.text = check
-            b.tvLastCheck.visibility = if (check == null) View.GONE else View.VISIBLE
+            showWeatherCheck(b, alarm)
 
             // ── 선택 모드 UI ──────────────────────────────────
             val isSelected = alarm.id in selectedIds
-            if (isSelectionMode) {
-                // 체크박스 표시, 삭제 버튼/스위치 숨김
-                b.checkSelect.visibility  = View.VISIBLE
-                b.checkSelect.isChecked   = isSelected
-                b.btnDelete.visibility    = View.GONE
-                b.switchEnabled.visibility = View.GONE
-                b.switchWeather.visibility = View.GONE
-                // 카드 배경으로 선택 표시
-                b.root.isChecked = isSelected
-            } else {
-                b.checkSelect.visibility  = View.GONE
-                b.btnDelete.visibility    = View.VISIBLE
-                b.switchEnabled.visibility = View.VISIBLE
-                b.switchWeather.visibility = View.VISIBLE
-                b.root.isChecked = false
-            }
+            b.checkSelect.visibility = if (isSelectionMode) View.VISIBLE else View.GONE
+            b.checkSelect.isChecked  = isSelected
+
+            // 꺼진 알람은 날씨 줄을 접은 작은 카드로, 삭제 버튼을 스위치 옆에 둔다.
+            // 고르는 중에는 삭제와 스위치를 숨겨 잘못 누르지 않게 한다.
+            fun shown(visible: Boolean) = if (visible && !isSelectionMode) View.VISIBLE else View.GONE
+            b.btnDelete.visibility     = shown(alarm.isEnabled)
+            b.btnDeleteOff.visibility  = shown(!alarm.isEnabled)
+            b.switchEnabled.visibility = shown(true)
+            b.switchWeather.visibility = shown(true)
+            b.rowWeather.visibility    = if (alarm.isEnabled) View.VISIBLE else View.GONE
+            applyCardStyle(b, alarm.isEnabled, isSelected)
+
+            // 화면 읽기: 어느 알람의 스위치와 삭제인지 말해 준다.
+            val time = ClockText.full(context, timeMs)
+            b.switchEnabled.contentDescription = "$label, $time"
+            b.switchWeather.contentDescription = "$label, ${context.getString(R.string.label_weather_link)}"
+            val deleteText = "$label, ${context.getString(R.string.action_delete)}"
+            b.btnDelete.contentDescription    = deleteText
+            b.btnDeleteOff.contentDescription = deleteText
 
             // ── 스위치 ────────────────────────────────────────
             // 반드시 listener null → isChecked → listener 재등록 순서로 처리해야
             // RecyclerView ViewHolder 재활용 시 이전 리스너가 잘못 트리거되지 않음
             b.switchEnabled.setOnCheckedChangeListener(null)
             b.switchEnabled.isChecked = alarm.isEnabled
-            updateAlarmStatus(b, alarm.isEnabled)
-            b.switchEnabled.setOnCheckedChangeListener { _, isChecked ->
-                updateAlarmStatus(b, isChecked)
+            b.switchEnabled.setOnCheckedChangeListener { _, _ ->
                 onToggle(alarm)
             }
 
-            // 알람 OFF 시 카드 전체 시각적으로 흐리게 (스위치 자체는 또렷하게 유지)
-            applyEnabledAppearance(b, alarm.isEnabled)
-
             b.switchWeather.setOnCheckedChangeListener(null)
             b.switchWeather.isChecked = alarm.weatherTrigger
-            b.switchWeather.setOnCheckedChangeListener { _, isChecked ->
-                updateWeatherStatus(b, isChecked)
+            b.switchWeather.setOnCheckedChangeListener { _, _ ->
                 onWeatherToggle(alarm)
             }
-
-            // 날씨 연동 ON/OFF 상태 표시
-            updateWeatherStatus(b, alarm.weatherTrigger)
 
             // ── 클릭 ──────────────────────────────────────────
             b.root.setOnClickListener {
@@ -149,64 +131,60 @@ class AlarmAdapter(
             }
 
             b.btnDelete.setOnClickListener { onDelete(alarm) }
+            b.btnDeleteOff.setOnClickListener { onDelete(alarm) }
         }
     }
 
-    /**
-     * 알람 ON/OFF에 따라 카드의 시각적 강조를 조절.
-     * 스위치(switchEnabled)와 삭제 버튼은 또렷하게 유지 — 사용자가 언제든 다시 켜거나 삭제할 수 있어야 함.
-     * 나머지 콘텐츠(시각/라벨/요일/날씨 영역)는 흐리게 처리해 다른 활성 알람과 시각적으로 확실히 구분.
-     */
-    private fun applyEnabledAppearance(b: ItemAlarmBinding, isEnabled: Boolean) {
-        val contentAlpha = if (isEnabled) 1f else 0.4f
-        b.tvAmPm.alpha = contentAlpha
-        b.tvTime.alpha = contentAlpha
-        b.tvLabel.alpha = contentAlpha
-        b.tvDays.alpha = contentAlpha
-        b.tvWeatherBadge.alpha = contentAlpha
-        b.tvSensitivitySummary.alpha = contentAlpha
-        b.tvWeatherLabel.alpha = contentAlpha
-        b.tvWeatherStatus.alpha = contentAlpha
-        b.switchWeather.alpha = contentAlpha
-        b.tvMoved.alpha = contentAlpha
-        b.tvLastCheck.alpha = contentAlpha
-        // switchEnabled, btnDelete는 알파 변경하지 않음 (항상 또렷하게)
+    /** 앞당김 선과 마지막 확인 결과. 앞당긴 시각을 확실히 알 때만 선을 그린다. */
+    private fun showWeatherCheck(b: ItemAlarmBinding, alarm: AlarmEntity) {
+        val context = b.root.context
+        val check = lastCheck(context, alarm)
+        // 한 번만 울리는 알람은 끄면 꺼진 채 isMoved 가 남으므로 켜진 것만 본다.
+        val isMoved = alarm.isEnabled && alarm.isMoved && alarm.movedReason.isNotEmpty()
+        val moved = if (isMoved) check?.movedTime() else null
+
+        b.rowMoved.visibility = if (moved == null) View.GONE else View.VISIBLE
+        if (moved != null) {
+            b.tvMovedRing.text     = ClockText.time(moved.ringMs)
+            b.tvMovedOriginal.text = ClockText.time(moved.originalMs)
+            b.rowMoved.contentDescription = movedDescription(context, moved)
+        }
+
+        b.tvMoved.visibility = if (isMoved) View.VISIBLE else View.GONE
+        b.tvMoved.text = when {
+            !isMoved      -> null
+            moved == null -> movedReasonCardText(context, alarm.movedReason)
+            else -> context.getString(
+                if (alarm.movedReason == "SNOW") R.string.moved_by_snow else R.string.moved_by_rain,
+                advanceLabel(context, moved.advanceMin)
+            )
+        }
+
+        // 맑은 날에도 확인했다는 걸 보여 준다.
+        b.tvLastCheck.visibility = if (check == null) View.GONE else View.VISIBLE
+        b.tvLastCheck.text = check?.let { lastCheckText(context, it) }
     }
 
-    private fun updateAlarmStatus(b: ItemAlarmBinding, isOn: Boolean) {
-        if (isOn) {
-            b.tvAlarmLabel.alpha   = 1f
-            b.tvAlarmStatus.text   = "ON"
-            b.tvAlarmStatus.setTextColor(
-                ContextCompat.getColor(b.root.context, R.color.cyan_weather)
-            )
-            b.tvAlarmStatus.setBackgroundResource(R.drawable.bg_weather_badge)
-        } else {
-            b.tvAlarmLabel.alpha   = 0.4f
-            b.tvAlarmStatus.text   = "OFF"
-            b.tvAlarmStatus.setTextColor(
-                ContextCompat.getColor(b.root.context, R.color.text_hint)
-            )
-            b.tvAlarmStatus.setBackgroundResource(R.drawable.bg_status_off)
-        }
-    }
+    /** 켜진 알람은 테두리가 진하고, 꺼진 알람은 바탕이 비치고 글자가 작고 옅다. */
+    private fun applyCardStyle(b: ItemAlarmBinding, isEnabled: Boolean, isSelected: Boolean) {
+        val context = b.root.context
+        fun color(id: Int) = ContextCompat.getColor(context, id)
 
-    private fun updateWeatherStatus(b: ItemAlarmBinding, isOn: Boolean) {
-        if (isOn) {
-            b.tvWeatherLabel.alpha  = 1f
-            b.tvWeatherStatus.text  = "ON"
-            b.tvWeatherStatus.setTextColor(
-                ContextCompat.getColor(b.root.context, R.color.cyan_weather)
-            )
-            b.tvWeatherStatus.setBackgroundResource(R.drawable.bg_weather_badge)
-        } else {
-            b.tvWeatherLabel.alpha  = 0.4f
-            b.tvWeatherStatus.text  = "OFF"
-            b.tvWeatherStatus.setTextColor(
-                ContextCompat.getColor(b.root.context, R.color.text_hint)
-            )
-            b.tvWeatherStatus.setBackgroundResource(R.drawable.bg_status_off)
-        }
+        b.cardFrame.setBackgroundResource(
+            when {
+                isSelected -> R.drawable.bg_card_selected
+                isEnabled  -> R.drawable.bg_card
+                else       -> R.drawable.bg_card_off
+            }
+        )
+
+        val text = color(if (isEnabled) R.color.ink else R.color.ink_sub)
+        b.tvAmPm.setTextColor(text)
+        b.tvTime.setTextColor(text)
+        b.tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isEnabled) 48f else 34f)
+        b.tvTime.typeface = ResourcesCompat.getFont(
+            context, if (isEnabled) R.font.text_heavy else R.font.text_bold
+        )
     }
 
     private fun toggleSelection(alarmId: Int) {
@@ -234,7 +212,7 @@ class AlarmAdapter(
             override fun areContentsTheSame(a: AlarmEntity, b: AlarmEntity) = a == b
         }
 
-        private fun dayLabels(context: android.content.Context) = listOf(
+        private fun dayLabels(context: Context) = listOf(
             context.getString(R.string.day_sun),
             context.getString(R.string.day_mon),
             context.getString(R.string.day_tue),
@@ -249,71 +227,55 @@ class AlarmAdapter(
          * 신규 데이터(RAIN/SNOW 코드)는 공급자별 완성형 문장을 그대로 반환.
          * 레거시 데이터(원문 저장)는 _format 폴백으로 감싸 조사 어색함을 최소화.
          */
-        private fun movedReasonCardText(context: android.content.Context, code: String): String = when (code) {
+        private fun movedReasonCardText(context: Context, code: String): String = when (code) {
             "RAIN" -> context.getString(R.string.moved_reason_card_rain)
             "SNOW" -> context.getString(R.string.moved_reason_card_snow)
             else -> context.getString(R.string.moved_reason_format, code)
         }
 
-        /** "오전 5:30 날씨 확인 · 비·눈 예보 없음" 같은 한 줄. 보여 줄 결과가 없으면 null. */
-        private fun lastCheckText(context: android.content.Context, alarm: AlarmEntity): String? {
+        /** 카드에 보여 줄 확인 결과. 없거나 지났으면 null. */
+        private fun lastCheck(context: Context, alarm: AlarmEntity): CheckRecord? {
             if (!alarm.isEnabled || !alarm.weatherTrigger) return null
-            val record = WeatherCheckLog.get(context, alarm.id) ?: return null
             // 기록은 알람 화면도 읽으므로 울린 뒤에 지우지 않고 여기서 거른다.
-            if (!record.isBeforeRing(System.currentTimeMillis())) return null
+            return WeatherCheckLog.get(context, alarm.id)?.takeIf { it.isBeforeRing(System.currentTimeMillis()) }
+        }
 
+        /** "오전 5:30 날씨 확인 · 비·눈 예보 없음". 앞당긴 결과는 바로 위에 있으므로 시각만 쓴다. */
+        private fun lastCheckText(context: Context, record: CheckRecord): String {
             val isSnow = record.weather == WeatherConditionType.SNOW
+            val time = ClockText.full(context, record.checkedAtMs)
             val result = when (record.outcome) {
+                CheckOutcome.ADVANCED -> return context.getString(R.string.last_checked_at, time)
                 CheckOutcome.CLEAR -> context.getString(R.string.last_check_clear)
-                CheckOutcome.ADVANCED -> context.getString(
-                    if (isSnow) R.string.last_check_advanced_snow else R.string.last_check_advanced_rain,
-                    record.advanceMin
-                )
                 else -> context.getString(
                     if (isSnow) R.string.last_check_not_advanced_snow else R.string.last_check_not_advanced_rain
                 )
             }
-            val time = DateFormat.getTimeFormat(context).format(Date(record.checkedAtMs))
             return context.getString(R.string.last_check_format, time, result)
         }
 
-        /**
-         * 7개 요일을 항상 표시하되, 활성 요일은 파란색+굵게, 비활성 요일은 흐리게 처리.
-         * mask == 0 (반복 없음)이면 "1회성 알람" 텍스트를 흐리게 표시.
-         * 예) 주중 알람 → "일 월 화 수 목 금 토" (일·토는 흐리게)
-         */
-        fun buildDaysSpan(context: android.content.Context, mask: Int): SpannableStringBuilder {
-            val activeColor   = ContextCompat.getColor(context, R.color.primary_blue)
-            val inactiveColor = ContextCompat.getColor(context, R.color.text_secondary)
+        /** 앞당김 선을 화면 읽기가 한 문장으로 읽게 한다. */
+        fun movedDescription(context: Context, moved: MovedTime): String = context.getString(
+            R.string.desc_moved,
+            ClockText.full(context, moved.originalMs),
+            advanceLabel(context, moved.advanceMin),
+            ClockText.full(context, moved.ringMs)
+        )
 
-            // 반복 없음 (1회성 알람)
-            if (mask == 0) {
-                val text = context.getString(R.string.label_one_time_alarm)
-                val sb = SpannableStringBuilder(text)
-                sb.setSpan(ForegroundColorSpan(inactiveColor), 0, sb.length, 0)
-                return sb
+        /** "출근 · 주중". 이름만 굵게. */
+        private fun labelAndDays(context: Context, label: String, repeatDays: Int): CharSequence =
+            SpannableStringBuilder(label).apply {
+                setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(
+                    ForegroundColorSpan(ContextCompat.getColor(context, R.color.ink)),
+                    0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                append(" · ")
+                append(formatRepeatDays(context, repeatDays))
             }
-
-            val labels = dayLabels(context)
-            val sb = SpannableStringBuilder()
-            labels.forEachIndexed { i, label ->
-                if (i > 0) sb.append(" ")
-                val start = sb.length
-                sb.append(label)
-                val end = sb.length
-                val isActive = (mask and (1 shl i)) != 0
-                if (isActive) {
-                    sb.setSpan(ForegroundColorSpan(activeColor), start, end, 0)
-                    sb.setSpan(StyleSpan(Typeface.BOLD), start, end, 0)
-                } else {
-                    sb.setSpan(ForegroundColorSpan(inactiveColor), start, end, 0)
-                }
-            }
-            return sb
-        }
 
         /** 민감도 레벨 → 짧은 레이블 */
-        private fun sensitivityLabel(context: android.content.Context, level: Int) = when (level) {
+        private fun sensitivityLabel(context: Context, level: Int) = when (level) {
             0 -> context.getString(R.string.sensitivity_very)
             1 -> context.getString(R.string.sensitivity_sensitive)
             2 -> context.getString(R.string.sensitivity_normal)
@@ -322,21 +284,21 @@ class AlarmAdapter(
         }
 
         /** 앞당김 분 → 짧은 표시 */
-        private fun advanceLabel(context: android.content.Context, min: Int) = when (min) {
+        fun advanceLabel(context: Context, min: Int) = when (min) {
             0  -> context.getString(R.string.advance_none)
             60 -> context.getString(R.string.advance_one_hour)
             else -> context.getString(R.string.advance_minutes_format, min)
         }
 
-        /** 알람 카드 민감도 요약 줄 텍스트 (한 줄에 들어가도록 컴팩트하게) */
-        fun buildSensitivitySummary(context: android.content.Context, alarm: AlarmEntity): String {
-            val rain = "☔${sensitivityLabel(context, alarm.rainSensitivity)}·${advanceLabel(context, alarm.rainAdvanceMin)}↑"
-            val snow = "❄️${sensitivityLabel(context, alarm.snowSensitivity)}·${advanceLabel(context, alarm.snowAdvanceMin)}↑"
-            return "$rain  $snow"
-        }
+        /** "비 보통 30분 · 눈 보통 1시간" */
+        fun buildSensitivitySummary(context: Context, alarm: AlarmEntity): String = context.getString(
+            R.string.sensitivity_summary,
+            sensitivityLabel(context, alarm.rainSensitivity), advanceLabel(context, alarm.rainAdvanceMin),
+            sensitivityLabel(context, alarm.snowSensitivity), advanceLabel(context, alarm.snowAdvanceMin)
+        )
 
-        fun formatRepeatDays(context: android.content.Context, mask: Int): String = when {
-            mask == 0 -> context.getString(R.string.repeat_no_repeat)
+        fun formatRepeatDays(context: Context, mask: Int): String = when {
+            mask == 0 -> context.getString(R.string.label_one_time_alarm)
             mask == 0b1111111 -> context.getString(R.string.repeat_every_day)
             mask == 0b0111110 -> context.getString(R.string.repeat_weekdays)  // 월~금 = bit 1~5
             mask == 0b1000001 -> context.getString(R.string.repeat_weekends)  // 일+토 = bit 0, 6

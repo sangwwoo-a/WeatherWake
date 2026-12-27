@@ -1,54 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Base palette -->
-    <color name="bg_deep">#0C1220</color>
-    <color name="bg_surface">#131C2E</color>
-    <color name="bg_card">#1A2540</color>
-    <color name="bg_card_elevated">#1F2D4D</color>
+    <!-- 종이 디자인: 이름은 색이 아니라 쓰임새로 짓는다 -->
+    <color name="paper">#FDF9EF</color>       <!-- 화면 바탕, 검은 버튼 위의 글자 -->
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#1C1A17</color>         <!-- 글자, 중요한 버튼, 켜진 스위치 -->
+    <color name="ink_sub">#665D52</color>     <!-- 보조 글자 -->
+    <color name="line">#D95F18</color>        <!-- 선과 아이콘. 작은 글자에는 흐려서 쓰지 않는다 -->
+    <color name="line_soft">#EDC3A2</color>   <!-- 옅은 선 -->
+    <color name="press">#66EDC3A2</color>       <!-- 누를 때 번지는 색 -->
+    <color name="switch_off">#8A7E6E</color>
+    <color name="sun">#FFD23F</color>         <!-- 해와 우산 그림에만 -->
 
-    <!-- Primary accent – electric blue -->
-    <color name="primary_blue">#5B9CF6</color>
-    <color name="primary_blue_dim">#3B6FCC</color>
-    <color name="primary_blue_container">#1A3260</color>
-
-    <!-- Secondary accent – cyan (weather) -->
-    <color name="cyan_weather">#38BDF8</color>
-    <color name="cyan_container">#0C3A58</color>
-
-    <!-- Warm amber – temperature -->
-    <color name="amber_temp">#FBBF24</color>
-
-    <!-- Rain / snow tints -->
-    <color name="rain_color">#60A5FA</color>
-    <color name="snow_color">#A5B4FC</color>
-    <color name="thunder_color">#F59E0B</color>
-
-    <!-- Text -->
-    <color name="text_primary">#EDF2FF</color>
-    <color name="text_secondary">#7A90B8</color>
-    <color name="text_hint">#3D5280</color>
-
-    <!-- Dividers / outline -->
-    <color name="outline">#253352</color>
-    <color name="outline_variant">#1D2A44</color>
-
-    <!-- Alarm ON green -->
-    <color name="alarm_active">#34D399</color>
-    <color name="alarm_inactive">#3D5280</color>
+    <color name="paper_dark">#1D1A16</color>  <!-- "어두운 색"의 종이. 시스템 시작 화면도 쓴다 -->
 
     <!-- Brand (DevKorea1m) -->
-    <color name="brand_base_dark">#F2F3F5</color>   <!-- "DevKorea" on dark bg -->
-    <color name="brand_base_light">#0A0A0B</color>  <!-- "DevKorea" on light bg -->
-    <color name="brand_accent">#FF0000</color>       <!-- "1m" YouTube Red, locale/theme-independent -->
-    <color name="brand_builtby_dark">#9FA3AB</color> <!-- "Built by" on dark bg -->
-    <color name="brand_builtby_light">#62656A</color><!-- "Built by" on light bg -->
-
-    <!-- Legacy (unused but kept to avoid ref errors) -->
-    <color name="teal_700">#00796B</color>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="brand_accent">#FF0000</color>       <!-- "1m" YouTube Red -->
 </resources>

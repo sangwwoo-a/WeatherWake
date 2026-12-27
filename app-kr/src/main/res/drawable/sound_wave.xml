@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 고른 소리 아래의 장식. 실제 소리 모양이 아니다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="342dp"
+    android:height="72dp"
+    android:viewportWidth="342"
+    android:viewportHeight="72">
+    <path android:pathData="M8 31.0v10M21 25.0v22M34 17.0v38M47 23.0v26M60 11.0v50M73 19.0v34M86 5.0v62M99 14.0v44M112 22.0v28M125 8.0v56M138 16.0v40M151 3.0v66M164 21.0v30M177 12.0v48M190 24.0v24M203 7.0v58M216 18.0v36M229 27.0v18M242 14.0v44M255 21.0v30M268 10.0v52M281 25.0v22M294 19.0v34M307 29.0v14M320 23.0v26M333 31.0v10"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+</vector>

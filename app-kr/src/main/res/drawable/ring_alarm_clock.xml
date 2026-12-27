@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알람 화면: 날씨를 확인하지 못했거나 5분 더 뒤에 다시 울림 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="342dp"
+    android:height="226dp"
+    android:viewportWidth="342"
+    android:viewportHeight="226">
+    <path android:pathData="M105,122a66,66 0 1,0 132,0a66,66 0 1,0 -132,0z"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+    <path android:pathData="M171,82v40l26,16"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+    <path android:pathData="M124,176l-14,18M218,176l14,18"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+    <path android:pathData="M100,82a24,24 0 0,1 36,-30zM242,82a24,24 0 0,0 -36,-30z"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+    <path android:pathData="M171,56V44M161,42h20"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+    <path android:pathData="M78,96q-14,26 0,52M58,84q-22,38 0,76M264,96q14,26 0,52M284,84q22,38 0,76"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+</vector>

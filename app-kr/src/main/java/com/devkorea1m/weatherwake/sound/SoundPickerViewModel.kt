@@ -1,35 +1,35 @@
 package com.devkorea1m.weatherwake.sound
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
-/**
- * SavedStateHandle을 사용해 프로세스 종료 후 재시작 시에도
- * 선택된 알람음 정보를 복원한다.
- */
-class SoundPickerViewModel(private val state: SavedStateHandle) : ViewModel() {
+/** 고른 소리를 화면 회전과 프로세스 종료 뒤에도 기억하고, 휴대폰의 소리 목록을 읽는다. */
+class SoundPickerViewModel(app: Application, private val state: SavedStateHandle) : AndroidViewModel(app) {
 
-    /** 선택된 알람음 URI — 화면 회전, 프로세스 킬 후에도 유지 */
-    val selectedUri = state.getLiveData(KEY_URI, "")
+    val phoneSounds: LiveData<PhoneSounds> get() = _phoneSounds
+    private val _phoneSounds = MutableLiveData<PhoneSounds>()
 
-    /** 선택된 알람음 이름 */
-    var selectedName: String
-        get() = state.get<String>(KEY_NAME) ?: ""
-        set(value) { state[KEY_NAME] = value }
-
-    fun select(sound: AlarmSound) {
-        selectedUri.value = sound.id
-        selectedName      = sound.name
+    init {
+        viewModelScope.launch(Dispatchers.IO) { _phoneSounds.postValue(SoundLibrary.load(app)) }
     }
 
-    /**
-     * 초기값 설정 — 이미 값이 있으면(화면 회전 복귀 등) 덮어쓰지 않는다.
-     */
-    fun init(uri: String, name: String) {
-        if (selectedUri.value.isNullOrEmpty()) {
-            selectedUri.value = uri
-            selectedName      = name
-        }
+    val selectedUri: String get() = state[KEY_URI] ?: ""
+    val selectedName: String get() = state[KEY_NAME] ?: ""
+
+    fun select(sound: AlarmSound) {
+        state[KEY_URI] = sound.uri
+        state[KEY_NAME] = sound.name
+    }
+
+    /** 처음 열 때만 알람에 저장된 소리로 시작한다. 빈 주소도 "기본 알람음" 을 고른 것이라 덮어쓰지 않는다. */
+    fun startWith(saved: AlarmSound) {
+        if (!state.contains(KEY_URI)) select(saved)
     }
 
     companion object {

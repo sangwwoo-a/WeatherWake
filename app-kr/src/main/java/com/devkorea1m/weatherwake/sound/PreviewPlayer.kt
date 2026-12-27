@@ -3,66 +3,49 @@ package com.devkorea1m.weatherwake.sound
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
 
-/**
- * 앱 전역에서 단 하나의 미리듣기 MediaPlayer를 관리하는 싱글턴.
- * 탭이 달라도 이전 재생을 자동으로 멈춘다.
- */
-object PreviewPlayer {
+/** 고른 소리를 한 번 들려준다. 새로 틀면 앞의 소리는 멈춘다. */
+class PreviewPlayer(private val context: Context) {
 
-    private var mediaPlayer: MediaPlayer? = null
-    private var playingId: String = ""
+    private var player: MediaPlayer? = null
 
-    /** 현재 재생 중인 sound id */
-    val currentId: String get() = playingId
+    val isPlaying: Boolean get() = player != null
 
     /**
-     * 재생 요청. 이미 같은 id가 재생 중이면 멈춤(토글).
-     * @return 재생을 시작하면 true, 멈추면 false
+     * @param onEnd 끝까지 들려주고 스스로 멈췄을 때. [stop] 으로 멈출 때는 부르지 않는다.
+     * @return 소리를 틀었으면 true, 틀 수 없는 소리면 false
      */
-    fun toggle(context: Context, sound: AlarmSound, onStop: () -> Unit): Boolean {
-        return if (playingId == sound.id && mediaPlayer?.isPlaying == true) {
-            stop()
-            onStop()
-            false
-        } else {
-            play(context, sound, onStop)
-            true
-        }
-    }
-
-    fun play(context: Context, sound: AlarmSound, onStop: () -> Unit) {
+    fun play(sound: AlarmSound, onEnd: () -> Unit): Boolean {
         stop()
-        try {
-            mediaPlayer = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                setDataSource(context, sound.uri)
-                prepare()
-                isLooping = false
-                setOnCompletionListener {
-                    playingId = ""
-                    release()
-                    mediaPlayer = null
-                    onStop()
-                }
-                start()
+        val uri = (if (sound.uri.isEmpty()) RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(sound.uri))
+            ?: return false
+        val new = MediaPlayer()
+        return try {
+            new.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            new.setDataSource(context, uri)
+            new.setOnCompletionListener {
+                stop()
+                onEnd()
             }
-            playingId = sound.id
+            new.prepare()
+            new.start()
+            player = new
+            true
         } catch (e: Exception) {
-            e.printStackTrace()
-            stop()
-            onStop()
+            new.release()
+            false
         }
     }
 
     fun stop() {
-        runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
-        mediaPlayer = null
-        playingId = ""
+        player?.release()
+        player = null
     }
 }

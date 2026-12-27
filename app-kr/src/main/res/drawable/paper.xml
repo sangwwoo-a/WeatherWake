@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 종이 결을 이어 붙인 화면 바탕 -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/paper_tile"
+    android:tileMode="repeat"/>

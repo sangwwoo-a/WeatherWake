@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 연필 모양. 어두운 모드가 아니다 (PaperStyle.kt) -->
+<resources>
+    <style name="Theme.WeatherWake" parent="Base.Theme.WeatherWake">
+        <item name="viewInflaterClass">com.devkorea1m.weatherwake.PencilViewInflater</item>
+    </style>
+
+    <style name="Widget.WeatherWake.Button" parent="Base.WeatherWake.Button">
+        <item name="android:background">@drawable/pencil_button</item>
+    </style>
+    <style name="Widget.WeatherWake.Button.Outlined" parent="Base.WeatherWake.Button.Outlined">
+        <item name="android:background">@drawable/pencil_button_outlined</item>
+    </style>
+    <style name="Widget.WeatherWake.Dropdown" parent="Base.WeatherWake.Dropdown">
+        <item name="android:background">@drawable/pencil_dropdown</item>
+        <item name="boxBackgroundColor">@android:color/transparent</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+    </style>
+    <style name="Widget.WeatherWake.Switch" parent="Base.WeatherWake.Switch">
+        <item name="track">@drawable/pencil_switch_track</item>
+        <item name="trackDecoration">@null</item>
+    </style>
+</resources>

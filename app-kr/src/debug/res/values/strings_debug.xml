@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_debug_inject_coords">🧪 Inject Test Coords</string>
+    <string name="debug_inject_coords_title">Inject Test Coords (Debug)</string>
+    <string name="debug_inject_coords_applied">Injected: %1$s — tap refresh to verify</string>
+</resources>

@@ -3,23 +3,23 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/bg_deep">
+    android:layout_height="match_parent">
 
     <!-- 상단 앱바 -->
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/bg_deep"
-        app:elevation="0dp">
+        android:background="@android:color/transparent"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:paddingStart="20dp"
-            android:paddingEnd="16dp"
+            android:paddingStart="24dp"
+            android:paddingEnd="4dp"
             app:contentInsetStart="0dp"
             app:contentInsetStartWithNavigation="0dp">
 
@@ -34,8 +34,10 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="WeatherWake"
-                    android:textColor="@color/text_primary"
-                    android:textAppearance="@style/TextAppearance.Material3.TitleLarge"/>
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textAppearance="?attr/textAppearanceTitleLarge"
+                    android:textColor="@color/ink"/>
 
                 <!-- ── DevKorea1m 브랜드 워터마크 ─────────────── -->
                 <TextView
@@ -45,11 +47,9 @@
                     android:minHeight="44dp"
                     android:minWidth="44dp"
                     android:gravity="center"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="4dp"
                     android:paddingVertical="6dp"
-                    android:textSize="11sp"
-                    android:letterSpacing="0.04"
-                    android:fontFamily="sans-serif-medium"
+                    android:textSize="12sp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:focusable="true"
@@ -73,141 +73,143 @@
             android:orientation="vertical"
             android:paddingBottom="100dp">
 
-            <!-- ── 날씨 카드 ────────────────────────────── -->
-            <androidx.cardview.widget.CardView
-                android:id="@+id/cardWeather"
+            <!-- ── 날씨 ────────────────────────────────── -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="4dp"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="@android:color/transparent">
+                android:gravity="center_vertical"
+                android:minHeight="126dp"
+                android:orientation="horizontal"
+                android:paddingBottom="10dp"
+                android:paddingHorizontal="24dp">
 
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:layout_width="match_parent"
+                <!-- 그림은 장식이다. 같은 내용이 tvWeatherStatus 에 글로 있다. -->
+                <ImageView android:id="@+id/ivWeather"
+                    android:layout_width="124dp"
+                    android:layout_height="112dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/weather_unknown"/>
+
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_weather_card"
-                    android:paddingHorizontal="18dp"
-                    android:paddingTop="14dp"
-                    android:paddingBottom="12dp">
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                    <!-- 위치 레이블 -->
-                    <TextView android:id="@+id/tvWeatherCity"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_secondary"
-                        android:letterSpacing="0.08"
-                        android:text="@string/label_location_checking"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintBottom_toBottomOf="@id/btnLocation"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toStartOf="@id/btnRefreshWeather"/>
-
-                    <!-- 날씨 새로고침 버튼 (아이콘 전용) -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnRefreshWeather"
-                        style="@style/Widget.Material3.Button.IconButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minWidth="40dp"
-                        android:minHeight="40dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:contentDescription="@string/action_refresh_weather"
-                        app:icon="@android:drawable/ic_popup_sync"
-                        app:iconTint="@color/primary_blue"
-                        app:iconSize="18dp"
-                        app:iconGravity="textStart"
-                        app:iconPadding="0dp"
-                        app:layout_constraintTop_toTopOf="@id/btnLocation"
-                        app:layout_constraintBottom_toBottomOf="@id/btnLocation"
-                        app:layout_constraintEnd_toStartOf="@id/btnLocation"/>
-
-                    <!-- 위치 변경 버튼 -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnLocation"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/action_change_location"
-                        android:textSize="13sp"
-                        android:textColor="@color/primary_blue"
-                        app:icon="@android:drawable/ic_menu_mylocation"
-                        app:iconTint="@color/primary_blue"
-                        app:iconSize="16dp"
-                        app:strokeColor="@color/primary_blue"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"/>
-
-                    <!-- 날씨 이모지 (중형) — 기온과 같은 라인 기준선 정렬 -->
-                    <TextView android:id="@+id/tvWeatherEmoji"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textSize="44sp"
-                        android:layout_marginTop="8dp"
-                        android:includeFontPadding="false"
-                        android:text="🌤"
-                        app:layout_constraintTop_toBottomOf="@id/tvWeatherCity"
-                        app:layout_constraintStart_toStartOf="parent"/>
-
-                    <!-- 기온 — 이모지와 baseline 맞춤 -->
+                    <!-- 기온. 불러오기 전이나 실패하면 숨긴다. -->
                     <TextView android:id="@+id/tvWeatherTemp"
-                        android:layout_width="wrap_content"
+                        android:gravity="end"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textSize="44sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/amber_temp"
+                        android:fontFamily="@font/text_heavy"
                         android:includeFontPadding="false"
-                        app:layout_constraintBaseline_toBaselineOf="@id/tvWeatherEmoji"
-                        app:layout_constraintEnd_toEndOf="parent"/>
+                        android:letterSpacing="-0.02"
+                        android:maxLines="1"
+                        android:textColor="@color/ink"
+                        android:textSize="68sp"
+                        android:visibility="gone"/>
 
-                    <!-- 날씨 설명 -->
                     <TextView android:id="@+id/tvWeatherStatus"
-                        android:layout_width="0dp"
+                        android:gravity="end"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textSize="14sp"
-                        android:textColor="@color/text_primary"
-                        android:layout_marginTop="6dp"
-                        android:includeFontPadding="false"
-                        app:layout_constraintTop_toBottomOf="@id/tvWeatherEmoji"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"/>
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/ink"
+                        android:lineSpacingMultiplier="1.15"
+                        android:textSize="17sp"
+                        android:textStyle="bold"/>
+                </LinearLayout>
 
-                    <!-- 날씨 데이터 출처 (OWM + 공공데이터 KMA 약관 의무: 분리 링크 attribution 필수).
-                         텍스트는 MainActivity.setupWeatherAttribution() 에서 SpannableString +
-                         ClickableSpan 으로 주입. 여기 android:text 는 sync-time preview 용. -->
-                    <TextView android:id="@+id/tvWeatherAttribution"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/weather_attribution"
-                        android:textSize="10sp"
-                        android:textColor="@color/text_hint"
-                        android:layout_marginTop="6dp"
-                        android:includeFontPadding="false"
-                        app:layout_constraintTop_toBottomOf="@id/tvWeatherStatus"
-                        app:layout_constraintEnd_toEndOf="parent"/>
+            </LinearLayout>
 
-                </androidx.constraintlayout.widget.ConstraintLayout>
-            </androidx.cardview.widget.CardView>
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="24dp">
+
+                <View android:id="@+id/lineWeather"
+                    android:layout_width="0dp"
+                    android:layout_height="3dp"
+                    android:background="@drawable/line_dashed"
+                    android:layerType="software"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"/>
+
+                <TextView android:id="@+id/tvWeatherCity"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:drawablePadding="6dp"
+                    android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:maxLines="2"
+                    android:text="@string/label_location_checking"
+                    android:textColor="@color/ink"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:drawableStartCompat="@drawable/ic_pin"
+                    app:layout_constraintTop_toTopOf="@id/btnLocation"
+                    app:layout_constraintBottom_toBottomOf="@id/btnLocation"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/btnRefreshWeather"/>
+
+                <ImageButton
+                    android:id="@+id/btnRefreshWeather"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_refresh_weather"
+                    android:src="@drawable/ic_refresh"
+                    app:layout_constraintTop_toTopOf="@id/btnLocation"
+                    app:layout_constraintBottom_toBottomOf="@id/btnLocation"
+                    app:layout_constraintEnd_toStartOf="@id/btnLocation"/>
+
+                <com.devkorea1m.weatherwake.UnderlineButton
+                    android:id="@+id/btnLocation"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:gravity="center"
+                    android:paddingStart="8dp"
+                    android:text="@string/action_change_location"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:layout_constraintTop_toBottomOf="@id/lineWeather"
+                    app:layout_constraintEnd_toEndOf="parent"/>
+
+                <!-- 날씨 데이터 출처 (OWM + 공공데이터 KMA 약관 의무: 분리 링크 attribution 필수).
+                     텍스트는 MainActivity.renderAttribution() 에서 SpannableString +
+                     ClickableSpan 으로 주입. 여기 android:text 는 sync-time preview 용. -->
+                <TextView android:id="@+id/tvWeatherAttribution"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/weather_attribution"
+                    android:textSize="12sp"
+                    android:textColor="@color/ink_sub"
+                    app:layout_constraintTop_toBottomOf="@id/btnLocation"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"/>
+
+            </androidx.constraintlayout.widget.ConstraintLayout>
 
             <!-- ── 설정 안내 카드 (빠진 설정이 있을 때만, 한 번에 하나) ── -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardSetup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="24dp"
+                android:layout_marginTop="16dp"
                 android:visibility="gone"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="18dp"
                 app:cardElevation="0dp"
-                app:cardBackgroundColor="@color/bg_card_elevated"
-                app:strokeColor="@color/amber_temp"
-                app:strokeWidth="1dp">
+                app:cardBackgroundColor="@android:color/transparent"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
+                    android:background="@drawable/bg_card_notice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
@@ -221,7 +223,7 @@
                         android:layout_height="wrap_content"
                         android:textSize="14sp"
                         android:lineSpacingMultiplier="1.15"
-                        android:textColor="@color/text_primary"/>
+                        android:textColor="@color/ink"/>
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -235,7 +237,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/action_allow_later"
-                            android:textColor="@color/text_secondary"/>
+                            android:textColor="@color/ink_sub"/>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSetupAction"
@@ -243,7 +245,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/action_open_settings"
-                            android:textColor="@color/primary_blue"/>
+                            android:textColor="@color/ink"/>
 
                     </LinearLayout>
                 </LinearLayout>
@@ -255,7 +257,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingHorizontal="20dp"
+                android:paddingHorizontal="24dp"
                 android:paddingTop="20dp"
                 android:paddingBottom="8dp">
 
@@ -264,9 +266,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/label_alarm"
+                    android:fontFamily="@font/text_heavy"
                     android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary"/>
+                    android:textColor="@color/ink"/>
 
             </LinearLayout>
 
@@ -276,7 +278,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:nestedScrollingEnabled="false"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="24dp"
                 android:clipToPadding="false"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
 
@@ -284,17 +286,20 @@
     </androidx.core.widget.NestedScrollView>
 
     <!-- 알람 추가 FAB -->
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/fabAdd"
+        style="@style/Widget.WeatherWake.Button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="20dp"
+        android:layout_margin="24dp"
+        android:minHeight="56dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="20dp"
         android:text="@string/action_add_alarm"
-        android:textColor="@color/bg_deep"
-        app:backgroundTint="@color/primary_blue"
-        app:icon="@android:drawable/ic_menu_add"
-        app:iconTint="@color/bg_deep"/>
+        app:icon="@drawable/ic_plus"
+        app:iconPadding="12dp"
+        app:iconSize="24dp"/>
 
     <!-- 다중선택 모드 하단 액션바 (선택 모드 진입 시에만 표시) -->
     <LinearLayout
@@ -306,8 +311,7 @@
         android:gravity="center_vertical"
         android:paddingHorizontal="20dp"
         android:paddingVertical="14dp"
-        android:background="@color/bg_card"
-        android:elevation="8dp"
+        android:background="@drawable/bg_selection_bar"
         android:visibility="gone">
 
         <TextView
@@ -316,7 +320,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textSize="16sp"
-            android:textColor="@color/text_primary"/>
+            android:textStyle="bold"
+            android:textColor="@color/ink"/>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDeleteSelected"
@@ -324,8 +329,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/action_delete"
-            android:textColor="@color/text_secondary"
-            app:rippleColor="@color/outline"/>
+            android:textColor="@color/ink"
+            app:rippleColor="@color/line_soft"/>
 
     </LinearLayout>
 

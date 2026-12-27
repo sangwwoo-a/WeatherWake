@@ -1,38 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 소리 한 줄. 카드 테두리와 구분선은 SoundListAdapter 가 그린다 -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
+    android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:paddingHorizontal="20dp"
-    android:paddingVertical="14dp"
-    android:background="?attr/selectableItemBackground">
+    android:minHeight="54dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="8dp">
 
-    <!-- 선택 라디오 버튼 -->
-    <RadioButton
-        android:id="@+id/radioBtn"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:clickable="false"
-        android:focusable="false"/>
+    <ImageView
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/radio"/>
 
-    <!-- 알람음 이름 -->
-    <TextView
-        android:id="@+id/tvSoundName"
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
         android:layout_marginStart="12dp"
-        android:textSize="15sp"
-        android:textColor="?attr/colorOnSurface"/>
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-    <!-- 미리듣기 아이콘 -->
-    <ImageButton
-        android:id="@+id/btnPreview"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@android:drawable/ic_media_play"
-        android:contentDescription="@string/desc_preview"/>
+        <TextView
+            android:id="@+id/tvSoundName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ink"
+            android:textSize="16sp"
+            app:lineHeight="22sp"
+            tools:text="Carbon"/>
 
+        <TextView
+            android:id="@+id/tvSoundDescription"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/sound_default_desc"
+            android:textColor="@color/ink_sub"
+            android:textSize="12sp"/>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/ivPlaying"
+        android:layout_width="22dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/desc_sound_playing"
+        android:src="@drawable/ic_playing"/>
 </LinearLayout>

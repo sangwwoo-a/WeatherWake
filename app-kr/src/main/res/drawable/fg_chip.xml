@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 연필 모양에서만 테두리를 덧그린다 -->
+<color xmlns:android="http://schemas.android.com/apk/res/android" android:color="@android:color/transparent"/>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.devkorea1m.weatherwake.PencilDrawable
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:width="44dp"
+    android:height="44dp"
+    android:color="@color/line"
+    app:lineWidth="2dp"
+    app:viewWidth="44"
+    app:viewHeight="44"
+    app:strokes="M10 4L10 14M5.7 6.5L14.3 11.5M14.3 6.5L5.7 11.5M23 4L23 14M18.7 6.5L27.3 11.5M27.3 6.5L18.7 11.5M36 4L36 14M31.7 6.5L40.3 11.5M40.3 6.5L31.7 11.5M10 19L10 29M5.7 21.5L14.3 26.5M14.3 21.5L5.7 26.5M23 19L23 29M18.7 21.5L27.3 26.5M27.3 21.5L18.7 26.5M36 19L36 29M31.7 21.5L40.3 26.5M40.3 21.5L31.7 26.5M4 39c8 -5 28 -5 37 0"/>

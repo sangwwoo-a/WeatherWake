@@ -11,6 +11,8 @@ import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.VibrationEffect
@@ -231,8 +233,28 @@ class AlarmService : Service() {
                 0
             )
         }
-        ringtone?.isLooping = true
-        ringtone?.play()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ringtone?.isLooping = true
+            ringtone?.play()
+        } else {
+            soundHandler.removeCallbacks(replayWhenEnded)
+            soundHandler.post(replayWhenEnded)
+        }
+    }
+
+    /** 안드로이드 8 에는 반복 재생이 없다. 끝났는지 1초마다 보고 다시 튼다. */
+    private val soundHandler = Handler(Looper.getMainLooper())
+    private val replayWhenEnded = object : Runnable {
+        override fun run() {
+            val sound = ringtone ?: return
+            if (!sound.isPlaying) sound.play()
+            soundHandler.postDelayed(this, 1000)
+        }
+    }
+
+    private fun stopSound() {
+        soundHandler.removeCallbacks(replayWhenEnded)
+        ringtone?.stop()
     }
 
     @Suppress("DEPRECATION")
@@ -248,7 +270,7 @@ class AlarmService : Service() {
         // 실제로 울리던 알람을 "끄기" 로 끝낸 날만 센다 (리뷰를 언제 물어볼지에 쓴다).
         if (currentAlarmId != -1) runCatching { InAppReviewPrompt(this).recordWakeDay() }
 
-        ringtone?.stop()
+        stopSound()
         vibrator?.cancel()
         wakeLock?.takeIf { it.isHeld }?.release()
 
@@ -282,7 +304,7 @@ class AlarmService : Service() {
     private fun snoozeAlarm(intent: Intent) {
         RingingAlarm.current = null
         val alarmId = intent.getIntExtra(EXTRA_ALARM_ID_ACTION, currentAlarmId)
-        ringtone?.stop()
+        stopSound()
         vibrator?.cancel()
         wakeLock?.takeIf { it.isHeld }?.release()
 
@@ -314,7 +336,7 @@ class AlarmService : Service() {
 
     override fun onDestroy() {
         RingingAlarm.current = null
-        ringtone?.stop()
+        stopSound()
         vibrator?.cancel()
         wakeLock?.takeIf { it.isHeld }?.release()
         stopForeground(STOP_FOREGROUND_REMOVE)

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 연필로 그린 테두리와 그림 (PencilDrawable.kt) -->
+    <declare-styleable name="PencilDrawable">
+        <attr name="android:width"/>
+        <attr name="android:height"/>
+        <attr name="android:radius"/>
+        <attr name="android:color"/>
+        <attr name="lineWidth" format="dimension"/>
+        <attr name="dashed" format="boolean"/>
+        <attr name="paperColor" format="color"/>
+        <attr name="viewWidth" format="float"/>
+        <attr name="viewHeight" format="float"/>
+        <attr name="strokes" format="string"/>
+        <attr name="shades" format="string"/>
+        <attr name="outline" format="enum">
+            <enum name="rect" value="0"/>
+            <enum name="oval" value="1"/>
+            <enum name="top" value="2"/>
+            <enum name="bottom" value="3"/>
+            <enum name="middle" value="4"/>
+        </attr>
+        <attr name="fill" format="enum">
+            <enum name="none" value="0"/>
+            <enum name="paper" value="1"/>
+            <enum name="shade" value="2"/>
+        </attr>
+    </declare-styleable>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 고름 표시. 줄 전체가 selected 가 되면 함께 바뀐다 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@color/ink"/>
+                    <size android:width="22dp" android:height="22dp"/>
+                </shape>
+            </item>
+            <item android:width="8dp" android:height="8dp" android:gravity="center">
+                <shape android:shape="oval">
+                    <solid android:color="@color/card"/>
+                    <size android:width="8dp" android:height="8dp"/>
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <stroke android:width="1.5dp" android:color="@color/line"/>
+                    <size android:width="22dp" android:height="22dp"/>
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>
