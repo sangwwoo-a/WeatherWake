@@ -65,12 +65,23 @@ class TimeWheel @JvmOverloads constructor(context: Context, attrs: AttributeSet?
                 if (i > 0) marginStart = sp(14f).roundToInt()
             })
         }
-        hourWheel.onStep = { from, to -> if (WheelTime.crossesNoon(from, to)) amPmWheel.animateTo(1 - amPmWheel.target) }
+        amPmWheel.onStep = { _, _ -> onChange?.invoke() }
+        hourWheel.onStep = { from, to ->
+            if (WheelTime.crossesNoon(from, to)) amPmWheel.animateTo(1 - amPmWheel.target)
+            onChange?.invoke()
+        }
         minuteWheel.onStep = { from, to ->
             val carry = WheelTime.hourCarry(from, to)
             if (carry != 0) hourWheel.stepBy(carry)
+            onChange?.invoke()
         }
     }
+
+    /** 바퀴가 한 칸이라도 움직일 때마다. 여기서는 구르는 바퀴를 멈추지 않는 [targetHour], [targetMinute] 를 읽는다. */
+    var onChange: (() -> Unit)? = null
+
+    val targetHour: Int get() = WheelTime.hour24(hourWheel.target, pm = amPmWheel.target == 1)
+    val targetMinute: Int get() = minuteWheel.target
 
     var hour: Int
         get() {

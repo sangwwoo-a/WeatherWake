@@ -31,9 +31,7 @@ class WeatherCheckReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 AppDatabase.getInstance(appContext).alarmDao().getActiveWeatherAlarms()
                     .filter { alarm ->
-                        val alarmMs = DateTimeUtils.nextAlarmTimeMs(
-                            alarm.hour, alarm.minute, alarm.repeatDays, fromMs = now
-                        )
+                        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm, fromMs = now)
                         val checked = WeatherCheckLog.get(appContext, alarm.id)?.alarmMs == alarmMs
                         WeatherCheckRules.isDue(now, alarmMs, checked)
                     }

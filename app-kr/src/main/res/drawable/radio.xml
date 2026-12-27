@@ -11,7 +11,7 @@
             </item>
             <item android:width="8dp" android:height="8dp" android:gravity="center">
                 <shape android:shape="oval">
-                    <solid android:color="@color/card"/>
+                    <solid android:color="@color/paper"/>
                     <size android:width="8dp" android:height="8dp"/>
                 </shape>
             </item>

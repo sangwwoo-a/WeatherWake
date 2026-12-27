@@ -61,13 +61,7 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val triggerTime = DateTimeUtils.nextAlarmTimeMs(
-            hour           = alarm.hour,
-            minute         = alarm.minute,
-            repeatDays     = alarm.repeatDays,
-            advanceMinutes = advanceMinutes,
-            fromMs         = fromMs
-        )
+        val triggerTime = DateTimeUtils.nextAlarmTimeMs(alarm, advanceMinutes, fromMs)
 
         try {
             alarmManager.setAlarmClock(

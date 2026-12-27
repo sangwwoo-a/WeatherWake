@@ -82,7 +82,7 @@ class WeatherCheckWorker(
 
         // 반복 요일을 반영한 "다음 실제 알람" 시각. (이전에는 요일을 무시해서 평일 알람의
         // 체크가 토요일에 돌고, 맑으면 다음 체크가 안 잡혀 월요일 날씨를 아예 안 봤다.)
-        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm.hour, alarm.minute, alarm.repeatDays)
+        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm)
         val now = System.currentTimeMillis()
         Log.i(TAG, "  alarmMs=$alarmMs  now=$now  diff=${(alarmMs - now) / 60000}min")
         if (alarmMs <= now) {
@@ -275,9 +275,7 @@ class WeatherCheckWorker(
             if (!alarm.isEnabled || !alarm.weatherTrigger) return
 
             // 반복 요일 반영 + fromMs 이후의 다음 알람 기준으로 체크 시각을 잡는다.
-            val alarmMs = DateTimeUtils.nextAlarmTimeMs(
-                alarm.hour, alarm.minute, alarm.repeatDays, fromMs = fromMs
-            )
+            val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm, fromMs = fromMs)
             val checkMs = alarmMs - TimeUnit.MINUTES.toMillis(AlarmConstants.WEATHER_CHECK_BEFORE_MIN)
             val delayMs = checkMs - System.currentTimeMillis()
 

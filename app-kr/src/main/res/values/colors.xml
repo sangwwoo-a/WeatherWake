@@ -2,7 +2,7 @@
 <resources>
     <!-- 종이 디자인: 이름은 색이 아니라 쓰임새로 짓는다 -->
     <color name="paper">#FDF9EF</color>       <!-- 화면 바탕, 검은 버튼 위의 글자 -->
-    <color name="card">#FFFFFF</color>
+    <color name="card">#FDF9EF</color>        <!-- 펼침 목록처럼 바탕을 가려야 하는 곳. 카드는 칠하지 않고 바탕이 비치게 둔다 -->
     <color name="ink">#1C1A17</color>         <!-- 글자, 중요한 버튼, 켜진 스위치 -->
     <color name="ink_sub">#665D52</color>     <!-- 보조 글자 -->
     <color name="line">#D95F18</color>        <!-- 선과 아이콘. 작은 글자에는 흐려서 쓰지 않는다 -->

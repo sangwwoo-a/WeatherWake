@@ -7,7 +7,7 @@
     <string name="toolbar_title_alarm_setting">알람 설정</string>
     <string name="toolbar_subtitle_alarm_setting">1단계 · 시간 및 반복</string>
     <string name="label_alarm_time">알람 시각</string>
-    <string name="label_repeat_days">반복 요일</string>
+    <string name="label_repeat_days">반복</string>
     <string name="label_no_repeat">반복 없음</string>
     <string name="label_alarm_name">알람 이름</string>
     <string name="label_weather_linked_alarm">날씨 연동 알람</string>
@@ -29,6 +29,12 @@
     <string name="repeat_weekdays">주중</string>
     <string name="repeat_weekends">주말</string>
     <string name="repeat_every_day">매일</string>
+    <string name="repeat_weekly">매주</string>
+    <string name="repeat_biweekly">격주</string>
+    <string name="repeat_every_other_day">격일</string>
+    <string name="repeat_biweekly_days">격주 %1$s</string>
+    <string name="repeat_next">다음 %1$s</string>
+    <string name="label_first_day">처음 울리는 날</string>
     <string name="label_one_time_alarm">1회성 알람</string>
 
     <!-- Alarm Ring Activity -->
@@ -120,10 +126,6 @@
     <string name="dialog_weather_notice_detail_body">조회 결과에 따라:\n예시) 알람명 : \'\u200B%8$s\u200B\'의 경우\n\n  • 비 감지    → %3$s에 울림  (%5$d분 일찍)\n  • 눈 감지    → %4$s에 울림  (%6$d분 일찍)\n  • 맑음·흐림  → %2$s에 울림  (정상)\n\n%1$s과 %2$s 사이의 날씨 변화는 반영되지 않습니다.</string>
     <string name="dialog_weather_notice_learn_more">자세히 알아보기</string>
     <string name="dialog_weather_notice_detail_close">닫기</string>
-    <string name="dialog_repeat_every_day">매일</string>
-    <string name="dialog_repeat_weekdays">평일(월~금)</string>
-    <string name="dialog_repeat_weekends">주말(토·일)</string>
-    <string name="dialog_repeat_once">한 번만</string>
     <string name="dialog_weather_notice_warning">네트워크·기기 전원 관리·OS 업데이트 등으로 날씨 조회가 지연되거나 실패할 수 있어요. 중요한 일정에는 기기 기본 알람과 함께 쓰시길 권장합니다.</string>
     <string name="dialog_weather_notice_ok">이해했어요</string>
     <string name="action_open_settings">설정으로</string>
