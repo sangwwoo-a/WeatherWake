@@ -9,10 +9,10 @@ object AlarmConstants {
     const val WEATHER_CHECK_BEFORE_MIN = 90L
 
     /** 기본 앞당김 분: 비 */
-    const val DEFAULT_RAIN_ADVANCE_MIN = 30
+    const val DEFAULT_RAIN_ADVANCE_MIN = 15
 
     /** 기본 앞당김 분: 눈 */
-    const val DEFAULT_SNOW_ADVANCE_MIN = 60
+    const val DEFAULT_SNOW_ADVANCE_MIN = 30
 
     /** 앞당김 선택지 (분) */
     val ADVANCE_OPTIONS = listOf(0, 15, 30, 45, 60)

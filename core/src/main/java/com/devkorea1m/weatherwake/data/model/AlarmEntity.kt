@@ -3,6 +3,7 @@ package com.devkorea1m.weatherwake.data.model
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.devkorea1m.weatherwake.util.AlarmConstants
 
 /**
  * 사용자가 설정한 알람 정보
@@ -35,8 +36,8 @@ data class AlarmEntity(
     val label: String = "",            // 빈 문자열 기본값, 표시 시 리소스 사용
     val isEnabled: Boolean = true,
     val weatherTrigger: Boolean = true,
-    val rainAdvanceMin: Int = 30,
-    val snowAdvanceMin: Int = 60,
+    val rainAdvanceMin: Int = AlarmConstants.DEFAULT_RAIN_ADVANCE_MIN,
+    val snowAdvanceMin: Int = AlarmConstants.DEFAULT_SNOW_ADVANCE_MIN,
     val isMoved: Boolean = false,
     val movedReason: String = "",      // "RAIN", "SNOW", 또는 빈 문자열
     val soundUri: String = "",         // 빈 문자열 = 기본 알람음
