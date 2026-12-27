@@ -15,18 +15,15 @@ import android.text.Spanned
 import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.view.View
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
-import android.graphics.Color
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -36,18 +33,16 @@ import com.devkorea1m.weatherwake.data.repository.AppResult
 import com.devkorea1m.weatherwake.domain.Region
 import com.devkorea1m.weatherwake.domain.WeatherSource
 import com.devkorea1m.weatherwake.databinding.ActivityMainBinding
-import com.devkorea1m.weatherwake.BuildConfig
 import com.devkorea1m.weatherwake.review.InAppReviewPrompt
 import com.devkorea1m.weatherwake.setup.SetupNotice
 import com.devkorea1m.weatherwake.setup.SetupStatus
-import com.devkorea1m.weatherwake.util.LatLon
 import com.devkorea1m.weatherwake.util.LocationHelper
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
 import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : PaperActivity() {
 
     private lateinit var b: ActivityMainBinding
     private val viewModel: AlarmViewModel by viewModels()
@@ -86,11 +81,7 @@ class MainActivity : AppCompatActivity() {
             putExtra("alarm_id", it.id)
         })},
         onDelete = { alarm ->
-            AlertDialog.Builder(this)
-                .setMessage(getString(R.string.message_delete_alarm_confirm, alarm.label))
-                .setPositiveButton(getString(R.string.action_delete_confirm)) { _, _ -> viewModel.deleteAlarm(alarm) }
-                .setNegativeButton(getString(R.string.action_cancel), null)
-                .show()
+            confirmDelete(getString(R.string.message_delete_alarm_confirm, alarm.label)) { viewModel.deleteAlarm(alarm) }
         },
         onSelectionChanged = { isActive, count -> updateSelectionBar(isActive, count) }
     )
@@ -103,12 +94,7 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 앱 테마는 항상 어두운 색(Material3.Dark)이라, 기기가 라이트 모드여도 시스템 바 아이콘을
-        // 밝게 두고 바 배경은 투명하게 한다. (auto 를 쓰면 라이트 모드에서 어두운 아이콘이 어두운 배경 위에 나온다.)
-        enableEdgeToEdge(
-            statusBarStyle     = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        enablePaperEdgeToEdge()
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -124,6 +110,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         setSupportActionBar(b.toolbar)
+        b.toolbar.overflowIcon = ContextCompat.getDrawable(this, R.drawable.ic_more)
 
         b.rvAlarms.adapter = adapter
         viewModel.alarms.observe(this) {
@@ -181,14 +168,10 @@ class MainActivity : AppCompatActivity() {
         b.btnDeleteSelected.setOnClickListener {
             val ids = adapter.getSelectedIds()
             if (ids.isEmpty()) return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setMessage(getString(R.string.message_delete_alarms_confirm, ids.size))
-                .setPositiveButton(getString(R.string.action_delete_confirm)) { _, _ ->
-                    viewModel.deleteAlarmsByIds(ids)
-                    adapter.clearSelection()
-                }
-                .setNegativeButton(getString(R.string.action_cancel), null)
-                .show()
+            confirmDelete(getString(R.string.message_delete_alarms_confirm, ids.size)) {
+                viewModel.deleteAlarmsByIds(ids)
+                adapter.clearSelection()
+            }
         }
         // 첫 실행에서는 아무 권한도 묻지 않는다. 알람을 저장할 때 그 알람에 필요한 것만 묻고
         // (startSetupAfterSave), 나머지는 안내 카드로 하나씩 보여 준다 (refreshSetupNotice).
@@ -240,91 +223,44 @@ class MainActivity : AppCompatActivity() {
     // 메인 화면이 이미 빡빡해서 3점 메뉴로만 노출.
     override fun onCreateOptionsMenu(menu: android.view.Menu?): Boolean {
         menuInflater.inflate(R.menu.menu_main, menu)
+        // 시험용 메뉴는 debug 빌드에만 있다 (src/debug, src/release 의 DebugMenu).
+        menu?.let { DebugMenu.addTo(it, this) { b.btnRefreshWeather.performClick() } }
         return true
     }
 
-    override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
-        // 디버그 좌표 주입 아이템은 debug 빌드에서만 노출
-        menu.findItem(R.id.menu_debug_inject_coords)?.isVisible = BuildConfig.DEBUG
-        return super.onPrepareOptionsMenu(menu)
-    }
-
     override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean = when (item.itemId) {
+        R.id.menu_paper_style -> {
+            showPaperStylePicker(); true
+        }
         R.id.menu_privacy_policy -> {
             openUrl(getString(R.string.url_privacy_policy)); true
         }
         R.id.menu_terms_of_service -> {
             openUrl(getString(R.string.url_terms_of_service)); true
         }
-        R.id.menu_debug_inject_coords -> {
-            showDebugCoordInjector(); true
-        }
         else -> super.onOptionsItemSelected(item)
     }
 
-    // ─── 디버그 전용: 테스트 좌표 주입 ─────────────────────────
-    // Region 바운딩 박스 / 공급자 라우팅 / sentinel 가드 동작을 실기기에서
-    // 확인하기 위한 도구. GPS 실제 이동 없이 특정 국가 좌표를 시뮬레이션.
-    //
-    // 동작:
-    //  1) GPS 자동 감지를 꺼 저장 좌표만 사용하도록 스위치
-    //  2) 선택한 도시 좌표를 SharedPreferences 에 저장
-    //  3) 사용자가 "날씨 새로고침" 버튼을 눌러 UI 갱신 확인
-    //
-    // 리스트 구성: PR #25 에서 다룬 회귀 케이스 — KR 경계(큐슈)·US 경계
-    // (캐나다·멕시코)·정상 케이스(서울·SF)·기타(홍콩) 를 망라.
-    private fun showDebugCoordInjector() {
-        val presets = listOf<Triple<String, Double, Double>>(
-            // 정상 케이스 — 기존 동작 회귀 확인용
-            Triple("🇰🇷 Seoul (KR 본토)",         37.5665, 126.9780),
-            Triple("🇰🇷 Dokdo (독도·울릉박스)",   37.2414, 131.8669),
-            Triple("🇺🇸 San Francisco (US)",     37.7749, -122.4194),
-            Triple("🇺🇸 Juneau (AK 판핸들)",     58.3019, -134.4197),
-
-            // PR #25 수정 대상 — OTHER 로 분류돼야 함
-            Triple("🇯🇵 Oita (큐슈 — OTHER)",    33.2382, 131.6126),
-            Triple("🇯🇵 Fukuoka (큐슈 — OTHER)", 33.5904, 130.4017),
-            Triple("🇨🇦 Vancouver (US→OTHER)",   49.2827, -123.1207),
-            Triple("🇨🇦 Whitehorse (AK→OTHER)",  60.7212, -135.0568),
-            Triple("🇲🇽 Monterrey (US→OTHER)",   25.6866, -100.3161),
-
-            // bbox 한계 — 여전히 US/KR 안에 남지만 NWS 404 + OWM 폴백으로 커버
-            Triple("🇨🇦 Toronto (bbox 한계)",    43.6532, -79.3832),
-            Triple("🇲🇽 Tijuana (bbox 한계)",    32.5149, -117.0382),
-
-            // OTHER 단독 경로 — OWM 전용
-            Triple("🇭🇰 Hong Kong (OTHER)",      22.3193, 114.1694),
+    private fun confirmDelete(question: String, onDelete: () -> Unit) {
+        showPaperDialog(
+            title = question,
+            sideBySide = true,
+            buttons = listOf(
+                DialogButton(R.string.action_cancel),
+                DialogButton(R.string.action_delete_confirm, primary = true, onClick = onDelete),
+            ),
         )
-
-        val labels = presets.map { it.first }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(R.string.debug_inject_coords_title)
-            .setItems(labels) { _, idx ->
-                val (label, lat, lon) = presets[idx]
-                // GPS 자동감지 OFF → 저장 좌표만 사용. 주입 즉시 바로 반영되도록.
-                LocationHelper.setUseGps(this, false)
-                LocationHelper.saveLocation(this, LatLon(lat, lon, label))
-                android.widget.Toast.makeText(
-                    this,
-                    getString(R.string.debug_inject_coords_applied, label),
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-                // 날씨 카드를 즉시 새 좌표로 갱신하도록 refresh 트리거
-                b.btnRefreshWeather.performClick()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     // ─── 선택 모드 UI 업데이트 ───────────────────────────
     private fun updateSelectionBar(isActive: Boolean, count: Int) {
         if (isActive) {
             b.selectionBar.visibility = android.view.View.VISIBLE
-            b.fabAdd.hide()
+            b.fabAdd.isVisible = false
             b.tvSelectionCount.text = getString(R.string.label_alarm_count_selected, count)
         } else {
             b.selectionBar.visibility = android.view.View.GONE
-            b.fabAdd.show()
+            b.fabAdd.isVisible = true
         }
     }
 
@@ -360,22 +296,22 @@ class MainActivity : AppCompatActivity() {
     /** 알림 권한 사전 안내 → 확인 시 시스템 권한 창. "나중에" 를 누르면 다음 단계로 넘어간다. */
     private fun showNotificationRationaleThenRequest() {
         setupStatus.markAsked(SetupNotice.NOTIFICATION)
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.message_notif_rationale_title))
-            .setMessage(getString(R.string.message_notif_rationale_body))
-            .setCancelable(false)   // 외부 탭으로 닫히지 않음 — 사용자가 명시적 선택
-            .setPositiveButton(getString(R.string.action_notif_rationale_proceed)) { _, _ ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    // TIRAMISU 미만에선 권한 요청 불필요. 정상 경로상 도달하지 않지만 방어.
-                    askExactAlarmIfNeeded()
-                }
-            }
-            .setNegativeButton(getString(R.string.action_notif_rationale_later)) { _, _ ->
-                askExactAlarmIfNeeded()
-            }
-            .show()
+        showPaperDialog(
+            title = getString(R.string.message_notif_rationale_title),
+            message = getString(R.string.message_notif_rationale_body),
+            cancelable = false,   // 외부 탭으로 닫히지 않음 — 사용자가 명시적 선택
+            buttons = listOf(
+                DialogButton(R.string.action_notif_rationale_proceed, primary = true) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        // TIRAMISU 미만에선 권한 요청 불필요. 정상 경로상 도달하지 않지만 방어.
+                        askExactAlarmIfNeeded()
+                    }
+                },
+                DialogButton(R.string.action_notif_rationale_later) { askExactAlarmIfNeeded() },
+            ),
+        )
     }
 
     private fun askExactAlarmIfNeeded() {
@@ -385,17 +321,19 @@ class MainActivity : AppCompatActivity() {
             askLocationIfNeeded()
             return
         }
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.message_exact_alarm_permission_title))
-            .setMessage(getString(R.string.message_exact_alarm_permission_body))
-            .setCancelable(false)
-            .setPositiveButton(getString(R.string.action_open_settings)) { _, _ ->
-                // 허용하면 시스템이 BootReceiver 를 깨워 켜 둔 알람을 모두 다시 등록한다.
-                waitingForExactAlarmSettings = openExactAlarmSettings()
-                if (!waitingForExactAlarmSettings) askLocationIfNeeded()
-            }
-            .setNegativeButton(getString(R.string.action_allow_later)) { _, _ -> askLocationIfNeeded() }
-            .show()
+        showPaperDialog(
+            title = getString(R.string.message_exact_alarm_permission_title),
+            message = getString(R.string.message_exact_alarm_permission_body),
+            cancelable = false,
+            buttons = listOf(
+                DialogButton(R.string.action_open_settings, primary = true) {
+                    // 허용하면 시스템이 BootReceiver 를 깨워 켜 둔 알람을 모두 다시 등록한다.
+                    waitingForExactAlarmSettings = openExactAlarmSettings()
+                    if (!waitingForExactAlarmSettings) askLocationIfNeeded()
+                },
+                DialogButton(R.string.action_allow_later) { askLocationIfNeeded() },
+            ),
+        )
     }
 
     private fun askLocationIfNeeded() {
@@ -410,21 +348,23 @@ class MainActivity : AppCompatActivity() {
     /** 날씨를 볼 지역 정하기. 위치 권한은 "현재 위치 사용" 을 고른 뒤에만 묻는다. */
     private fun showLocationChoice() {
         setupStatus.markAsked(SetupNotice.LOCATION)
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.setup_location_dialog_title))
-            .setMessage(getString(R.string.setup_location_dialog_body))
-            .setCancelable(false)
-            .setPositiveButton(getString(R.string.action_use_current_location)) { _, _ ->
-                finishSetup()
-                startActivity(Intent(this, LocationSettingActivity::class.java)
-                    .putExtra(LocationSettingActivity.EXTRA_DETECT_NOW, true))
-            }
-            .setNeutralButton(getString(R.string.action_choose_city)) { _, _ ->
-                finishSetup()
-                startActivity(Intent(this, LocationSettingActivity::class.java))
-            }
-            .setNegativeButton(getString(R.string.action_allow_later)) { _, _ -> finishSetup() }
-            .show()
+        showPaperDialog(
+            title = getString(R.string.setup_location_dialog_title),
+            message = getString(R.string.setup_location_dialog_body),
+            cancelable = false,
+            buttons = listOf(
+                DialogButton(R.string.action_use_current_location, primary = true) {
+                    finishSetup()
+                    startActivity(Intent(this, LocationSettingActivity::class.java)
+                        .putExtra(LocationSettingActivity.EXTRA_DETECT_NOW, true))
+                },
+                DialogButton(R.string.action_choose_city) {
+                    finishSetup()
+                    startActivity(Intent(this, LocationSettingActivity::class.java))
+                },
+                DialogButton(R.string.action_allow_later) { finishSetup() },
+            ),
+        )
     }
 
     private fun finishSetup() {
@@ -497,10 +437,36 @@ class MainActivity : AppCompatActivity() {
 
     // ─── 권한 헬퍼 ───────────────────────────────────────
 
-    private fun weatherEmoji(type: WeatherConditionType) = when (type) {
-        WeatherConditionType.RAIN  -> "☔"
-        WeatherConditionType.SNOW  -> "❄️"
-        WeatherConditionType.CLEAR -> "☀️"
+    private fun weatherPicture(type: WeatherConditionType) = when (type) {
+        WeatherConditionType.RAIN  -> R.drawable.weather_rain
+        WeatherConditionType.SNOW  -> R.drawable.weather_snow
+        WeatherConditionType.CLEAR -> R.drawable.weather_sun
+    }
+
+    /**
+     * "비가 오고 있어요 ☔ · 안전우선 반영" → 덧붙은 말은 가운데 점 없이 아랫줄에 작게 쓴다.
+     * 문장 끝의 그림문자는 옆의 그림과 겹치므로 뺀다.
+     */
+    private fun weatherSentence(description: String): CharSequence {
+        val text = description.replace(PICTOGRAPH, "")
+        val sentence = text.substringBefore(" · ")
+        val note = text.substringAfter(" · ", "")
+        if (note.isEmpty()) return sentence
+        return SpannableStringBuilder("$sentence\n$note").apply {
+            val start = sentence.length + 1
+            setSpan(RelativeSizeSpan(0.82f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(
+                ForegroundColorSpan(ContextCompat.getColor(this@MainActivity, R.color.ink_sub)),
+                start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+    }
+
+    /** 날씨 칸의 기온과 그림. 모르면 둘 다 null 로 불러 지난 날씨가 남지 않게 한다. */
+    private fun showWeather(tempCelsius: Double?, type: WeatherConditionType?) {
+        b.tvWeatherTemp.text = tempCelsius?.let { "%.1f°".format(it) }
+        b.tvWeatherTemp.visibility = if (tempCelsius == null) View.GONE else View.VISIBLE
+        b.ivWeather.setImageResource(type?.let(::weatherPicture) ?: R.drawable.weather_unknown)
     }
 
     private fun hasLocationPermission() =
@@ -521,12 +487,12 @@ class MainActivity : AppCompatActivity() {
 
                 if (latLon == null) {
                     b.tvWeatherStatus.text = getString(R.string.message_location_set_to)
-                    b.tvWeatherCity.text   = ""
-                    b.tvWeatherTemp.text   = ""
+                    b.tvWeatherCity.text   = getString(R.string.label_location_not_set)
+                    showWeather(null, null)
                     return@runCatching
                 }
 
-                b.tvWeatherCity.text   = "📍 ${latLon.label}"
+                b.tvWeatherCity.text   = latLon.label
                 b.tvWeatherStatus.text = getString(R.string.message_checking_weather)
                 // 로딩 중엔 Region 추측 기반 placeholder. 응답 후 실제 sources 로 교체.
                 setupWeatherAttributionByRegion(Region.fromCoordinates(latLon.lat, latLon.lon))
@@ -535,16 +501,15 @@ class MainActivity : AppCompatActivity() {
                     .weatherProvider.getCurrentWeather(lat = latLon.lat, lon = latLon.lon)) {
                     is AppResult.Success -> {
                         val weather = result.data
-                        b.tvWeatherStatus.text = weather.description
-                        b.tvWeatherTemp.text   = "%.1f°C".format(weather.tempCelsius)
+                        b.tvWeatherStatus.text = weatherSentence(weather.description)
+                        showWeather(weather.tempCelsius, weather.conditionType)
                         // 수동 선택 시 사용자가 고른 라벨 유지, GPS 자동감지일 때만 OWM 반환값 사용
                         // OWM은 좌표 인근의 임의 dong 단위를 반환할 수 있어 사용자 의도와 어긋날 수 있음
                         b.tvWeatherCity.text   = if (LocationHelper.isUseGps(this@MainActivity)) {
-                            "📍 ${weather.cityName}"
+                            weather.cityName
                         } else {
-                            "📍 ${latLon.label}"
+                            latLon.label
                         }
-                        b.tvWeatherEmoji.text  = weatherEmoji(weather.conditionType)
                         // 정직한 attribution: Region 이 아니라 **실제로 값을 준 공급자** 기준.
                         // 예) Monterrey(US 박스 안) 에서 NWS 404 → OWM 단독 → sources={OWM}
                         //     → "OpenWeatherMap 제공" 으로 정확히 표시.
@@ -552,13 +517,11 @@ class MainActivity : AppCompatActivity() {
                     }
                     is AppResult.NetworkError -> {
                         b.tvWeatherStatus.text = getString(R.string.message_weather_server_error, result.code)
-                        b.tvWeatherTemp.text   = ""
-                        b.tvWeatherEmoji.text  = "🌡"
+                        showWeather(null, null)
                     }
                     is AppResult.Error -> {
                         b.tvWeatherStatus.text = result.message
-                        b.tvWeatherTemp.text   = ""
-                        b.tvWeatherEmoji.text  = "🌡"
+                        showWeather(null, null)
                     }
                 }
             }.onFailure { e ->
@@ -566,7 +529,7 @@ class MainActivity : AppCompatActivity() {
                 e.printStackTrace()
                 runCatching {
                     b.tvWeatherStatus.text = getString(R.string.message_error_occurred)
-                    b.tvWeatherTemp.text   = ""
+                    showWeather(null, null)
                 }
             }
         }
@@ -675,7 +638,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * DevKorea1m 브랜드 워터마크 설정.
      * "Built by" + 4px spacer + "DevKorea"(onSurface) + "1m"(YouTube Red)
-     * - "1m" 색상은 라이트/다크 모드 무관 #FF0000 고정 (브랜드 가이드)
+     * - "1m" 색상은 #FF0000 (브랜드 가이드). 연필 모양에서만 검정
      * - 탭 시 브랜드 홈페이지 열기, 실패 시 앱 크래시 방지
      * - contentDescription으로 TalkBack 대응
      */
@@ -684,8 +647,8 @@ class MainActivity : AppCompatActivity() {
         val prefix  = getString(R.string.brand_name_prefix)   // "DevKorea"
         val accent  = getString(R.string.brand_name_accent)   // "1m"
 
-        val builtByColor = ContextCompat.getColor(this, R.color.brand_builtby_dark)
-        val baseColor    = ContextCompat.getColor(this, R.color.brand_base_dark)
+        val builtByColor = ContextCompat.getColor(this, R.color.ink_sub)
+        val baseColor    = ContextCompat.getColor(this, R.color.ink)
         val accentColor  = ContextCompat.getColor(this, R.color.brand_accent)
 
         val sb = SpannableStringBuilder()
@@ -719,5 +682,7 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         /** 메인 화면과 날씨 카드가 그려질 시간. */
         const val REVIEW_PROMPT_DELAY_MS = 2500L
+
+        val PICTOGRAPH = Regex(" ?[\\x{2600}-\\x{27BF}\\x{1F300}-\\x{1FAFF}]\\x{FE0F}?")
     }
 }

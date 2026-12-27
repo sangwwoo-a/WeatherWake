@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 비 설정과 눈 설정이 함께 쓴다 (WeatherSettingActivity) -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/Widget.WeatherWake.Toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:title="@string/toolbar_title_weather"
+        tools:subtitle="@string/toolbar_subtitle_rain"/>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="10dp">
+
+            <TextView
+                style="@style/Widget.WeatherWake.SectionTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="0dp"
+                android:text="@string/label_how_early_wake"/>
+
+            <Spinner
+                android:id="@+id/spinnerAdvance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_spinner"
+                android:contentDescription="@string/label_how_early_wake"
+                android:minHeight="64dp"
+                android:popupBackground="@drawable/bg_field"/>
+
+            <TextView
+                android:id="@+id/tvQuestion"
+                style="@style/Widget.WeatherWake.SectionTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:layout_marginBottom="2dp"
+                tools:text="@string/label_rain_threshold_question"/>
+
+            <include
+                android:id="@+id/levelVery"
+                layout="@layout/item_level"/>
+
+            <include
+                android:id="@+id/levelSensitive"
+                layout="@layout/item_level"/>
+
+            <include
+                android:id="@+id/levelNormal"
+                layout="@layout/item_level"/>
+
+            <include
+                android:id="@+id/levelLow"
+                layout="@layout/item_level"/>
+
+            <TextView
+                android:id="@+id/tvWeatherInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/ink_sub"
+                android:textSize="13sp"
+                tools:text="@string/label_weather_info_kr"/>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="18dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBack"
+            style="@style/Widget.WeatherWake.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="3"
+            android:text="@string/action_back"/>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNext"
+            style="@style/Widget.WeatherWake.Button"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="5"
+            tools:text="@string/action_snow_setup"
+            app:icon="@drawable/ic_next"
+            app:iconGravity="textEnd"/>
+    </LinearLayout>
+</LinearLayout>

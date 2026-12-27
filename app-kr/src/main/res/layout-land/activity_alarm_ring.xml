@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알람이 울릴 때, 가로. 끄기와 5분 더는 글자를 아무리 키워도 화면 안에 남도록 먼저 자리를 잡는다. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:padding="24dp">
+
+        <include
+            android:id="@+id/info"
+            layout="@layout/ring_info"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"/>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="24dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSnooze"
+                style="@style/Widget.WeatherWake.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:layout_marginTop="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:fontFamily="@font/text_bold"
+            android:text="@string/action_snooze_5min"
+                android:textColor="@color/ink"
+                android:textSize="19sp"
+                app:cornerRadius="14dp"
+                app:rippleColor="@color/line_soft"
+                app:strokeColor="@color/line"
+                app:strokeWidth="1.5dp"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDismiss"
+            style="@style/Widget.WeatherWake.Button"
+                android:layout_width="match_parent"
+                android:layout_height="96dp"
+                android:layout_marginTop="16dp"
+                android:fontFamily="@font/text_heavy"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/action_dismiss_alarm"
+                android:textColor="@color/paper"
+                android:textSize="26sp"
+                app:backgroundTint="@color/ink"
+                app:cornerRadius="20dp"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

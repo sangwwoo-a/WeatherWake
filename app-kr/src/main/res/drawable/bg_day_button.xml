@@ -1,23 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 요일 동그라미: 켜면 검정, 끄면 주황 선 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 선택된 상태: primary_blue 채움 -->
     <item android:state_checked="true">
         <shape android:shape="oval">
-            <solid android:color="@color/primary_blue"/>
+            <solid android:color="@color/ink"/>
         </shape>
     </item>
-    <!-- 비활성 상태: 흐린 배경 -->
     <item android:state_enabled="false">
         <shape android:shape="oval">
-            <solid android:color="@color/bg_card"/>
-            <stroke android:width="1dp" android:color="@color/outline_variant"/>
+            <stroke android:width="1.5dp" android:color="@color/line_soft"/>
         </shape>
     </item>
-    <!-- 기본: bg_card + outline 테두리 -->
     <item>
         <shape android:shape="oval">
-            <solid android:color="@color/bg_card"/>
-            <stroke android:width="1dp" android:color="@color/outline"/>
+            <stroke android:width="1.5dp" android:color="@color/line"/>
         </shape>
     </item>
 </selector>

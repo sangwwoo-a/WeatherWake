@@ -6,20 +6,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
-import android.graphics.Color
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 import com.devkorea1m.weatherwake.databinding.ActivityAlarmRingBinding
 import com.devkorea1m.weatherwake.util.AlarmScheduler
-import com.devkorea1m.weatherwake.worker.CheckOutcome
 import com.devkorea1m.weatherwake.worker.WeatherCheckLog
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 알람이 울릴 때 보이는 화면.
@@ -37,7 +31,7 @@ import java.util.Locale
  *  - 5분 더 버튼 → AlarmService로 ACTION_SNOOZE 전송 → 동일한 흐름으로 finish()
  *  - 알림 "끄기"/"5분 더" 버튼 → AlarmActionReceiver → AlarmService → ACTION_FINISH_RING → finish()
  */
-class AlarmRingActivity : AppCompatActivity() {
+class AlarmRingActivity : PaperActivity() {
 
     private lateinit var b: ActivityAlarmRingBinding
     private var alarmId = -1
@@ -59,11 +53,12 @@ class AlarmRingActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 잠금 화면 위에 Activity 표시 (API 27+)
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        // 잠금 화면 위에 Activity 표시. 안드로이드 8.0(API 26)에는 이 함수가 없어 아래 window flag 만 쓴다.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
 
-        // 구형 API 대비 window flag도 추가
         @Suppress("DEPRECATION")
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
@@ -71,12 +66,7 @@ class AlarmRingActivity : AppCompatActivity() {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         )
 
-        // 앱 테마는 항상 어두운 색(Material3.Dark)이라, 기기가 라이트 모드여도 시스템 바 아이콘을
-        // 밝게 두고 바 배경은 투명하게 한다. (auto 를 쓰면 라이트 모드에서 어두운 아이콘이 어두운 배경 위에 나온다.)
-        enableEdgeToEdge(
-            statusBarStyle     = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        enablePaperEdgeToEdge()
 
         super.onCreate(savedInstanceState)
         b = ActivityAlarmRingBinding.inflate(layoutInflater)
@@ -91,25 +81,10 @@ class AlarmRingActivity : AppCompatActivity() {
             insets
         }
 
-        alarmId = intent.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1)
-        val isMoved     = intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_MOVED, false)
-        val movedReason = intent.getStringExtra(AlarmScheduler.EXTRA_MOVED_REASON) ?: ""
-
-        // 현재 시각 표시
-        b.tvCurrentTime.text = SimpleDateFormat("HH:mm", Locale.KOREA).format(Date())
-
-        // 앞당김 이유 표시
-        if (isMoved && movedReason.isNotEmpty()) {
-            b.tvReason.text = movedReasonRingText(movedReason)
-            b.tvReason.visibility = android.view.View.VISIBLE
-        } else if (runCatching { WeatherCheckLog.forRing(this, alarmId) }.getOrNull()?.outcome
-                == CheckOutcome.CLEAR) {
-            // 맑은 날에도 앱이 날씨를 보고 있었다는 걸 알 수 있게 한다.
-            b.tvReason.text = getString(R.string.message_woke_on_time_clear)
-            b.tvReason.visibility = android.view.View.VISIBLE
-        } else {
-            b.tvReason.visibility = android.view.View.GONE
-        }
+        showAlarm(intent)
+        fun showAmPm() { b.info.tvCurrentAmPm.text = ClockText.amPm(this, System.currentTimeMillis()) }
+        showAmPm()
+        b.info.tvCurrentTime.doAfterTextChanged { showAmPm() }
 
         b.btnDismiss.setOnClickListener {
             isDismissing = true
@@ -137,8 +112,50 @@ class AlarmRingActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        // 동일 인스턴스로 새 알람이 들어오면 alarmId 갱신
+        // 떠 있는 화면으로 새 알람이 들어오면 그 알람의 내용으로 바꾼다
+        showAlarm(intent)
+    }
+
+    /** 그림, 앞당김 선, 문구를 [intent] 의 알람에 맞춘다. 시계는 TextClock 이 스스로 간다. */
+    private fun showAlarm(intent: Intent) {
         alarmId = intent.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
+        val movedReason = intent.getStringExtra(AlarmScheduler.EXTRA_MOVED_REASON) ?: ""
+        val isMoved     = intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_MOVED, false) && movedReason.isNotEmpty()
+        val startedAtMs = intent.getLongExtra(EXTRA_STARTED_AT, System.currentTimeMillis())
+        val display = RingDisplay.of(
+            isMoved, movedReason,
+            record = runCatching { WeatherCheckLog.forRing(this, alarmId, startedAtMs) }.getOrNull(),
+            startedAtMs = startedAtMs
+        )
+
+        b.info.tvCurrentTime.paint.drawWithPencil(resources)
+        b.info.ivRing.setImageResource(
+            when (display.picture) {
+                RingPicture.UMBRELLA    -> R.drawable.ring_umbrella
+                RingPicture.SNOWFLAKE   -> R.drawable.ring_snowflake
+                RingPicture.SUN         -> R.drawable.ring_sun
+                RingPicture.ALARM_CLOCK -> R.drawable.ring_alarm_clock
+            }
+        )
+
+        val moved = display.moved
+        b.info.rowMoved.visibility = if (moved == null) View.GONE else View.VISIBLE
+        if (moved != null) {
+            val advance = AlarmAdapter.advanceLabel(this, moved.advanceMin)
+            b.info.tvMovedRing.text     = ClockText.time(moved.ringMs)
+            b.info.tvMovedOriginal.text = ClockText.time(moved.originalMs)
+            b.info.tvMovedBy.text       = getString(R.string.moved_by, advance)
+            b.info.rowMoved.contentDescription = AlarmAdapter.movedDescription(this, moved)
+        }
+
+        // 맑은 날에도 앱이 날씨를 보고 있었다는 걸 알 수 있게 한다.
+        val reason = when {
+            isMoved             -> movedReasonRingText(movedReason)
+            display.onTimeClear -> getString(R.string.message_woke_on_time_clear)
+            else                -> null
+        }
+        b.info.tvReason.text = reason
+        b.info.tvReason.visibility = if (reason == null) View.GONE else View.VISIBLE
     }
 
     // ─────────────────────────────────────────────────────────
@@ -167,5 +184,10 @@ class AlarmRingActivity : AppCompatActivity() {
         // startForegroundService()를 쓰면 서비스가 종료된 상태에서 재시작될 때
         // startForeground()를 호출하지 않아 ForegroundServiceDidNotStartInTimeException 발생
         startService(intent)
+    }
+
+    companion object {
+        /** 울리기 시작한 때 (epoch ms). */
+        const val EXTRA_STARTED_AT = "started_at"
     }
 }

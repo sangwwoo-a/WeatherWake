@@ -7,24 +7,20 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
-import android.graphics.Color
-import androidx.appcompat.app.AppCompatActivity
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.devkorea1m.weatherwake.BuildConfig
 import com.devkorea1m.weatherwake.data.repository.AppResult
 import com.devkorea1m.weatherwake.data.repository.WeatherRepository
 import com.devkorea1m.weatherwake.databinding.ActivityLocationSettingBinding
+import com.devkorea1m.weatherwake.databinding.ItemCountryBinding
 import com.devkorea1m.weatherwake.util.LatLon
 import com.devkorea1m.weatherwake.util.LocationHelper
 import com.devkorea1m.weatherwake.worker.WeatherCheckWorker
 import kotlinx.coroutines.launch
 
-class LocationSettingActivity : AppCompatActivity() {
+class LocationSettingActivity : PaperActivity() {
 
     private lateinit var b: ActivityLocationSettingBinding
 
@@ -617,31 +613,21 @@ class LocationSettingActivity : AppCompatActivity() {
             if (granted) doDetectGps()
             else {
                 Toast.makeText(this, getString(R.string.message_location_permission_required), Toast.LENGTH_LONG).show()
-                b.tvCurrentLocation.text = getString(R.string.label_location_no_permission)
+                showStatus(R.string.label_location_no_permission)
             }
         }
 
     // ─── onCreate ────────────────────────────────────────────
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 앱 테마는 항상 어두운 색(Material3.Dark)이라, 기기가 라이트 모드여도 시스템 바 아이콘을
-        // 밝게 두고 바 배경은 투명하게 한다. (auto 를 쓰면 라이트 모드에서 어두운 아이콘이 어두운 배경 위에 나온다.)
-        enableEdgeToEdge(
-            statusBarStyle     = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        enablePaperEdgeToEdge()
         super.onCreate(savedInstanceState)
         b = ActivityLocationSettingBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        // Edge-to-edge insets 처리
-        ViewCompat.setOnApplyWindowInsetsListener(b.root) { view, insets ->
-            val systemBars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        b.root.padForSystemBars()
+        b.toolbar.drawTitleWithPencil()
+        b.toolbar.setNavigationOnClickListener { finish() }
 
         // GPS 스위치
         val useGps = LocationHelper.isUseGps(this)
@@ -663,7 +649,7 @@ class LocationSettingActivity : AppCompatActivity() {
 
         // 현재 저장된 위치 미리보기
         LocationHelper.getSavedLocation(this)?.let {
-            b.tvCurrentLocation.text = getString(R.string.message_location_set, it.label)
+            showPlace(it.label)
         }
 
         // 메인 화면에서 "현재 위치 사용" 을 고르고 온 경우 바로 감지를 시작한다.
@@ -672,6 +658,20 @@ class LocationSettingActivity : AppCompatActivity() {
             b.switchGps.isChecked = true   // 리스너가 설정 저장까지 처리
             requestGpsAndDetect()
         }
+    }
+
+    // ─── 현재 위치 표시 ───────────────────────────────────────
+
+    /** 도시 이름은 크게 */
+    private fun showPlace(name: String) {
+        b.tvCurrentLocation.textSize = 28f
+        b.tvCurrentLocation.text = name
+    }
+
+    /** "위치 감지 중…" 같은 안내는 한 단계 작게 */
+    private fun showStatus(@StringRes text: Int) {
+        b.tvCurrentLocation.textSize = 20f
+        b.tvCurrentLocation.setText(text)
     }
 
     // ─── GPS ─────────────────────────────────────────────────
@@ -690,23 +690,23 @@ class LocationSettingActivity : AppCompatActivity() {
     }
 
     private fun doDetectGps() {
-        b.tvCurrentLocation.text = getString(R.string.message_detecting_location)
+        showStatus(R.string.message_detecting_location)
         lifecycleScope.launch {
             val latLon = LocationHelper.getCurrentLocation(this@LocationSettingActivity)
             if (latLon != null) {
                 LocationHelper.saveLocation(this@LocationSettingActivity, latLon)
                 WeatherCheckWorker.checkDueNow(this@LocationSettingActivity)
-                b.tvCurrentLocation.text = getString(R.string.message_location_set, latLon.label)
+                showPlace(latLon.label)
                 // GPS 위치로 날씨 확인
                 when (val result = com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
                     .weatherProvider.getCurrentWeather(lat = latLon.lat, lon = latLon.lon)) {
                     is AppResult.Success ->
-                        b.tvCurrentLocation.text = getString(R.string.message_location_set, result.data.cityName)
+                        showPlace(result.data.cityName)
                     else ->
-                        b.tvCurrentLocation.text = getString(R.string.message_location_set, latLon.label)
+                        showPlace(latLon.label)
                 }
             } else {
-                b.tvCurrentLocation.text = getString(R.string.message_could_not_get_location)
+                showStatus(R.string.message_could_not_get_location)
             }
         }
     }
@@ -715,12 +715,20 @@ class LocationSettingActivity : AppCompatActivity() {
 
     private fun setupCountryDropdowns() {
         val others = listOf(
-            CountryDropdown(b.actvKrRegion, b.actvKrCity, koreaPresets),
-            CountryDropdown(b.actvUsRegion, b.actvUsCity, usPresets),
-            CountryDropdown(b.actvGbRegion, b.actvGbCity, gbPresets),
-            CountryDropdown(b.actvAuRegion, b.actvAuCity, auPresets),
+            countryDropdown(b.countryKr, R.string.label_country_kr, koreaPresets),
+            countryDropdown(b.countryUs, R.string.label_country_us, usPresets),
+            countryDropdown(b.countryGb, R.string.label_country_gb, gbPresets),
+            countryDropdown(b.countryAu, R.string.label_country_au, auPresets),
         )
         others.forEach { setupTwoLevel(it, others - it) }
+    }
+
+    private fun countryDropdown(row: ItemCountryBinding, @StringRes name: Int, data: Map<String, Map<String, LatLon>>): CountryDropdown {
+        row.tvCountry.setText(name)
+        // 네 나라가 같은 id 의 칸을 쓴다. 화면을 돌릴 때 마지막 나라의 글자가 모든 칸에 복원되지 않게 한다.
+        row.actvRegion.isSaveEnabled = false
+        row.actvCity.isSaveEnabled = false
+        return CountryDropdown(row.actvRegion, row.actvCity, data)
     }
 
     private data class CountryDropdown(
@@ -731,7 +739,7 @@ class LocationSettingActivity : AppCompatActivity() {
 
     private fun setupTwoLevel(target: CountryDropdown, others: List<CountryDropdown>) {
         val regions = target.data.keys.toList()
-        val regionAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, regions)
+        val regionAdapter = ArrayAdapter(this, R.layout.item_dropdown, regions)
         target.regionView.setAdapter(regionAdapter)
 
         // 도시 dropdown은 처음엔 비활성 (지역 미선택 상태)
@@ -741,7 +749,7 @@ class LocationSettingActivity : AppCompatActivity() {
             val regionName = regions[position]
             val cities = target.data[regionName].orEmpty()
             val cityNames = cities.keys.toList()
-            val cityAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, cityNames)
+            val cityAdapter = ArrayAdapter(this, R.layout.item_dropdown, cityNames)
             target.cityView.setAdapter(cityAdapter)
             target.cityView.setText("", false)
             target.cityView.isEnabled = true
@@ -792,7 +800,7 @@ class LocationSettingActivity : AppCompatActivity() {
 
         LocationHelper.saveLocation(this, latLon)
         WeatherCheckWorker.checkDueNow(this)
-        b.tvCurrentLocation.text = getString(R.string.message_location_set, latLon.label)
+        showPlace(latLon.label)
         Toast.makeText(this, getString(R.string.message_location_set, latLon.label), Toast.LENGTH_SHORT).show()
     }
 

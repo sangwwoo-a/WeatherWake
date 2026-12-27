@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 화면 색상 고르기의 한 줄. 그림과 이름은 그 색상의 자원으로 보여 준다 (PaperStylePicker.kt) -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="10dp"
+    android:background="@drawable/bg_choice"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="10dp">
+
+    <ImageView
+        android:id="@+id/ivSample"
+        android:layout_width="88dp"
+        android:layout_height="80dp"
+        android:importantForAccessibility="no"/>
+
+    <TextView
+        android:id="@+id/tvStyleName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:textColor="@color/ink"
+        android:textSize="19sp"
+        tools:text="@string/paper_style_pencil"/>
+
+    <View
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:background="@drawable/radio"
+        android:duplicateParentState="true"/>
+</LinearLayout>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알람 화면: 비로 앞당김. 노란 면과 주황 선을 살짝 어긋나게 겹친 판화 느낌 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="342dp"
+    android:height="226dp"
+    android:viewportWidth="342"
+    android:viewportHeight="226">
+    <path android:pathData="M82,142a95,95 0 0,1 190,0q-16,-15 -32,0 -16,-15 -32,0 -15,-15 -31,0 -16,-15 -32,0 -15,-15 -31,0 -16,-15 -32,0z"
+          android:fillColor="@color/sun"/>
+    <group android:translateX="-7" android:translateY="-6">
+        <path android:pathData="M82,142a95,95 0 0,1 190,0q-16,-15 -32,0 -16,-15 -32,0 -15,-15 -31,0 -16,-15 -32,0 -15,-15 -31,0 -16,-15 -32,0z"
+              android:strokeColor="@color/line"
+              android:strokeWidth="3"
+              android:strokeLineCap="round"
+              android:strokeLineJoin="round"/>
+        <path android:pathData="M177,47V37M177,47c-20,22 -31,54 -32,95M177,47c20,22 30,54 31,95M177,142v56a13,13 0 0,0 26,0"
+              android:strokeColor="@color/line"
+              android:strokeWidth="3"
+              android:strokeLineCap="round"
+              android:strokeLineJoin="round"/>
+    </group>
+    <path android:pathData="M66,14l-6,16M104,4l-6,20M142,12l-6,16M196,10l-6,20M236,2l-6,18M274,16l-6,16M44,58l-6,18M296,60l-6,18M30,112l-6,18M312,112l-6,18"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+</vector>

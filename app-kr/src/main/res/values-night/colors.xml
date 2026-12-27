@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 연필 모양. 어두운 모드가 아니다 (PaperStyle.kt) -->
+<resources>
+    <color name="card">#FDF9EF</color>
+    <color name="ink">#2B2927</color>
+    <color name="ink_sub">#54514D</color>
+    <color name="line">#3A3835</color>
+    <color name="line_soft">#837F79</color>
+    <color name="press">#33837F79</color>
+    <color name="switch_off">#7D7973</color>
+    <color name="sun">#837F79</color>
+    <color name="brand_accent">#2B2927</color>
+</resources>

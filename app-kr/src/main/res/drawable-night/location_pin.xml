@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.devkorea1m.weatherwake.PencilDrawable
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:width="104dp"
+    android:height="84dp"
+    android:color="@color/line"
+    app:lineWidth="2dp"
+    app:viewWidth="104"
+    app:viewHeight="84"
+    app:strokes="M50 62S30 46 30 30a20 20 0 0 1 40 0c0 16 -20 32 -20 32zM44 30a6 6 0 1 0 12 0a6 6 0 1 0 -12 0zM28 58c-10 2 -16 6 -16 10c0 7 17 12 38 12s38 -5 38 -12c0 -4 -6 -8 -16 -10"/>

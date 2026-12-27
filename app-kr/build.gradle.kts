@@ -92,9 +92,7 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.play.services.location)
     implementation(libs.play.review.ktx)
-    implementation(libs.viewpager2)
     implementation(libs.activity.ktx)
-    implementation(libs.fragment.ktx)
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play.services)
 

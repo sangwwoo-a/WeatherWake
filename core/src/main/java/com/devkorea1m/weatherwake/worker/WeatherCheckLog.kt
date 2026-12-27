@@ -7,6 +7,9 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
+/** 앞당겨 울리는 알람의 울리는 시각과 원래 시각. */
+data class MovedTime(val ringMs: Long, val originalMs: Long, val advanceMin: Int)
+
 /**
  * 알람 하나를 두고 마지막으로 날씨를 확인한 결과.
  *
@@ -23,6 +26,12 @@ data class CheckRecord(
 ) {
     /** 이 결과대로 알람이 울리기 전인지. 울린 뒤에는 지난 결과라 카드에 보여 주지 않는다. */
     fun isBeforeRing(nowMs: Long): Boolean = nowMs in checkedAtMs until alarmMs - advanceMin * 60_000L
+
+    /** 앞당긴 기록이면 울리는 시각과 원래 시각. 앞당기지 않았으면 null. */
+    fun movedTime(): MovedTime? =
+        if (outcome == CheckOutcome.ADVANCED && advanceMin > 0) {
+            MovedTime(alarmMs - advanceMin * 60_000L, alarmMs, advanceMin)
+        } else null
 
     fun encode(): String =
         listOf(alarmMs, checkedAtMs, outcome.name, weather.name, advanceMin).joinToString("|")

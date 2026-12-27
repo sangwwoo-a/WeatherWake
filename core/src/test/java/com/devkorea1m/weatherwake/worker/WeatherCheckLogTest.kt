@@ -44,4 +44,20 @@ class WeatherCheckLogTest {
         assertTrue(r.isBeforeRing(alarm - 30 * min - 1))
         assertFalse(r.isBeforeRing(alarm - 30 * min))
     }
+
+    @Test
+    fun `앞당긴 기록에서 울린 시각과 원래 시각을 꺼낸다`() {
+        assertEquals(
+            MovedTime(ringMs = alarm - 30 * min, originalMs = alarm, advanceMin = 30),
+            record(CheckOutcome.ADVANCED, advanceMin = 30).movedTime()
+        )
+    }
+
+    @Test
+    fun `앞당기지 않은 기록에는 앞당김 시각이 없다`() {
+        CheckOutcome.entries.filter { it != CheckOutcome.ADVANCED }.forEach {
+            assertNull(it.name, record(it, advanceMin = 30).movedTime())
+        }
+        assertNull(record(CheckOutcome.ADVANCED, advanceMin = 0).movedTime())
+    }
 }

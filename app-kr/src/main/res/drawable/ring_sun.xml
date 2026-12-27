@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알람 화면: 비·눈 예보가 없다고 확인한 날 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="342dp"
+    android:height="226dp"
+    android:viewportWidth="342"
+    android:viewportHeight="226">
+    <path android:pathData="M121,124a58,58 0 1,0 116,0a58,58 0 1,0 -116,0z"
+          android:fillColor="@color/sun"/>
+    <path android:pathData="M113,116a58,58 0 1,0 116,0a58,58 0 1,0 -116,0z"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+    <path android:pathData="M251.0,116.0L271.0,116.0M227.6,172.6L241.7,186.7M171.0,196.0L171.0,216.0M114.4,172.6L100.3,186.7M91.0,116.0L71.0,116.0M114.4,59.4L100.3,45.3M171.0,36.0L171.0,16.0M227.6,59.4L241.7,45.3"
+          android:strokeColor="@color/line"
+          android:strokeWidth="3"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+</vector>

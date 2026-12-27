@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_debug_inject_coords">🧪 테스트 좌표 주입</string>
+    <string name="debug_inject_coords_title">테스트 좌표 주입 (디버그)</string>
+    <string name="debug_inject_coords_applied">좌표 주입됨: %1$s — 새로고침을 눌러 확인</string>
+</resources>

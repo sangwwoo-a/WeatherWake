@@ -1,60 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_deep">
+    android:orientation="vertical">
 
-    <!-- 상단 앱바 (툴바 + 탭) -->
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/appBarLayout"
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/Widget.WeatherWake.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/bg_deep"
-        app:elevation="0dp">
+        app:title="@string/toolbar_title_sound_picker"
+        app:subtitle="@string/toolbar_subtitle_sound_picker"/>
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            app:title="@string/toolbar_title_sound_picker"
-            app:subtitle="@string/toolbar_subtitle_sound_picker"
-            app:titleTextColor="@color/text_primary"
-            app:subtitleTextColor="@color/text_secondary"
-            app:navigationIcon="@drawable/ic_back"
-            app:navigationIconTint="@color/text_primary"/>
+    <!-- 고른 소리 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="6dp">
 
-        <com.google.android.material.tabs.TabLayout
-            android:id="@+id/tabLayout"
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvPickedState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink_sub"
+                android:textSize="13sp"
+                tools:text="@string/sound_picked_playing"/>
+
+            <TextView
+                android:id="@+id/tvPickedName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/text_heavy"
+                android:maxLines="2"
+                android:textColor="@color/ink"
+                android:textSize="30sp"
+                tools:text="Carbon"/>
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnPlay"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_round_button"
+            android:contentDescription="@string/desc_play_sound"
+            android:src="@drawable/ic_play"/>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/ivWave"
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:layout_marginHorizontal="18dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/sound_wave"/>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginHorizontal="18dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/line_dashed"/>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerSounds"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="18dp"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_bottom_bar"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="18dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnConfirm"
+            style="@style/Widget.WeatherWake.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/bg_deep"
-            app:tabMode="fixed"
-            app:tabGravity="fill"
-            app:tabTextColor="@color/text_secondary"
-            app:tabSelectedTextColor="@color/primary_blue"
-            app:tabIndicatorColor="@color/primary_blue"/>
-
-    </com.google.android.material.appbar.AppBarLayout>
-
-    <!-- 음원 목록 (앱바 아래 ~ 하단 바 위) -->
-    <androidx.viewpager2.widget.ViewPager2
-        android:id="@+id/viewPager"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior"
-        app:layout_anchorGravity="top"/>
-
-    <!-- 하단 고정 확인 버튼 (네비게이션 바 위에 떠있음) -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnConfirm"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="16dp"
-        android:text="@string/action_done"
-        android:padding="14dp"/>
-
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+            android:text="@string/action_save_alarm"/>
+    </FrameLayout>
+</LinearLayout>

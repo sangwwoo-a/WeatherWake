@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 제목, 버튼, 숫자 -->
+<!-- android: 로 적어야 TextClock 처럼 AppCompat 이 바꾸지 않는 글자도 읽는다 -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font android:fontStyle="normal" android:fontWeight="400" android:font="@font/nanum_round_extrabold"/>
+</font-family>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 어두운 색. 밤에 보는 먹색 종이 (PaperStyle.kt) -->
+<resources>
+    <color name="paper">@color/paper_dark</color>
+    <color name="card">#28241F</color>
+    <color name="ink">#F4ECDD</color>
+    <color name="ink_sub">#B9AE9D</color>
+    <color name="line">#F07F3C</color>
+    <color name="line_soft">#9A6A49</color>
+    <color name="press">#669A6A49</color>
+    <color name="switch_off">#9A8E7D</color>
+    <color name="sun">#F2C53D</color>
+    <color name="brand_accent">#FF5248</color>
+</resources>

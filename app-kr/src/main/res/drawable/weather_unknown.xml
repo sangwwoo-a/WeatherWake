@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 아직 모르거나 못 받아 온 날씨 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="124dp"
+    android:height="112dp"
+    android:viewportWidth="124"
+    android:viewportHeight="112">
+    <path android:pathData="M38,84a20,20 0 0,1 0,-40a27,27 0 0,1 52,-4a22,22 0 0,1 0,44z"
+          android:strokeColor="@color/line"
+          android:strokeWidth="2"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+    <path android:pathData="M54,56a8,8 0 1,1 11,8q-3,1.500 -3,5M62,76v0.1"
+          android:strokeColor="@color/line"
+          android:strokeWidth="2.5"
+          android:strokeLineCap="round"
+          android:strokeLineJoin="round"/>
+</vector>

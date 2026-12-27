@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 아래 주황 선만 있는 입력 칸 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:height="2dp" android:gravity="bottom" android:drawable="@color/line"/>
+</layer-list>

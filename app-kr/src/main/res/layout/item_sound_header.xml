@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 목록 제목 ("알람음", "벨소리") -->
+<TextView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.WeatherWake.SectionTitle"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="18dp"
+    android:paddingBottom="8dp"/>

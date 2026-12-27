@@ -18,7 +18,12 @@ import kotlinx.coroutines.flow.StateFlow
  * 뜨지 않아 소리를 멈출 방법이 없었다. 그럴 때는 앱을 열면 바로 알람 화면을 보여 준다.
  * 서비스와 화면이 같은 프로세스라 메모리에만 둔다. 프로세스가 죽으면 소리도 함께 멈춘다.
  */
-data class RingingAlarm(val alarmId: Int, val isMoved: Boolean, val movedReason: String) {
+data class RingingAlarm(
+    val alarmId: Int,
+    val isMoved: Boolean,
+    val movedReason: String,
+    val startedAtMs: Long = System.currentTimeMillis()
+) {
 
     fun screenIntent(context: Context): Intent =
         Intent(context, AlarmRingActivity::class.java).apply {
@@ -26,6 +31,7 @@ data class RingingAlarm(val alarmId: Int, val isMoved: Boolean, val movedReason:
             putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
             putExtra(AlarmScheduler.EXTRA_IS_MOVED, isMoved)
             putExtra(AlarmScheduler.EXTRA_MOVED_REASON, movedReason)
+            putExtra(AlarmRingActivity.EXTRA_STARTED_AT, startedAtMs)
         }
 
     companion object {

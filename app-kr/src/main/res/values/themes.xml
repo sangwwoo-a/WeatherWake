@@ -1,69 +1,213 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="Theme.WeatherWake" parent="Theme.Material3.Dark.NoActionBar">
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- 종이 디자인. 기기의 어두운 모드가 아니라 앱에서 고른 색상을 따른다 (PaperStyle.kt). -->
+    <style name="Base.Theme.WeatherWake" parent="Theme.Material3.Light.NoActionBar">
 
-        <!-- Primary -->
-        <item name="colorPrimary">@color/primary_blue</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">@color/primary_blue_container</item>
-        <item name="colorOnPrimaryContainer">@color/text_primary</item>
+        <item name="colorPrimary">@color/ink</item>
+        <item name="colorOnPrimary">@color/paper</item>
+        <item name="colorPrimaryContainer">@color/line_soft</item>
+        <item name="colorOnPrimaryContainer">@color/ink</item>
+        <item name="colorSecondary">@color/ink</item>
+        <item name="colorOnSecondary">@color/paper</item>
+        <item name="colorSecondaryContainer">@color/line_soft</item>
+        <item name="colorOnSecondaryContainer">@color/ink</item>
+        <item name="colorTertiary">@color/ink</item>
+        <item name="colorOnTertiary">@color/paper</item>
 
-        <!-- Secondary -->
-        <item name="colorSecondary">@color/cyan_weather</item>
-        <item name="colorOnSecondary">@color/bg_deep</item>
-        <item name="colorSecondaryContainer">@color/cyan_container</item>
-        <item name="colorOnSecondaryContainer">@color/cyan_weather</item>
+        <item name="colorSurface">@color/paper</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorSurfaceVariant">@color/card</item>
+        <item name="colorOnSurfaceVariant">@color/ink_sub</item>
+        <!-- 메뉴와 안내창 바탕. 지정하지 않으면 Material 기본 보라색이 섞인다. -->
+        <item name="colorSurfaceContainerLowest">@color/card</item>
+        <item name="colorSurfaceContainerLow">@color/card</item>
+        <item name="colorSurfaceContainer">@color/card</item>
+        <item name="colorSurfaceContainerHigh">@color/paper</item>
+        <item name="colorSurfaceContainerHighest">@color/card</item>
 
-        <!-- Surface & Background -->
-        <item name="colorSurface">@color/bg_surface</item>
-        <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorSurfaceVariant">@color/bg_card</item>
-        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
-        <item name="android:colorBackground">@color/bg_deep</item>
-        <item name="android:windowBackground">@color/bg_deep</item>
+        <item name="android:colorBackground">@color/paper</item>
+        <item name="android:windowBackground">@drawable/paper</item>
 
-        <!-- Outline -->
-        <item name="colorOutline">@color/outline</item>
-        <item name="colorOutlineVariant">@color/outline_variant</item>
+        <item name="colorOutline">@color/line_soft</item>
+        <item name="colorOutlineVariant">@color/line_soft</item>
 
         <!-- Status bar & nav bar
              Android 15(API 35)부터 android:statusBarColor / navigationBarColor /
-             windowLightStatusBar는 deprecated. Edge-to-edge 모드에서는 시스템이
-             자동으로 처리하므로 테마에서 지정하지 않는다.
-             아이콘 명도는 MainActivity.kt 등에서 WindowInsetsControllerCompat로 제어. -->
+             windowLightStatusBar는 deprecated. 테마에서 지정하지 않고
+             PaperScreen.kt 의 enablePaperEdgeToEdge() 가 아이콘 색을 맞춘다. -->
 
-        <!-- Elevation overlays (dark theme에서 카드가 더 밝아지는 현상 억제) -->
-        <item name="elevationOverlayEnabled">true</item>
-        <item name="elevationOverlayColor">@color/primary_blue</item>
+        <!-- 누를 때 번지는 색 -->
+        <item name="colorControlHighlight">@color/press</item>
+        <item name="elevationOverlayEnabled">false</item>
 
-        <!-- Shape -->
+        <!-- 글꼴. 테마에 fontFamily 를 바로 넣으면 화면에서 지정한 굵은 글꼴을 덮으므로 글자 모양으로 넣는다. -->
+        <item name="android:textViewStyle">@style/Widget.WeatherWake.TextView</item>
+        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.WeatherWake.Menu</item>
+        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.WeatherWake.Menu</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.WeatherWake.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.WeatherWake.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.WeatherWake.TitleMedium</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.WeatherWake.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.WeatherWake.BodyMedium</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.WeatherWake.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.WeatherWake.LabelMedium</item>
+
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.WeatherWake.Large</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.WeatherWake.Medium</item>
     </style>
 
+    <style name="Widget.WeatherWake.TextView" parent="android:Widget.TextView">
+        <item name="android:textAppearance">@style/TextAppearance.WeatherWake</item>
+        <!-- 한국어 문장이 단어 중간에서 줄이 바뀌지 않게 한다 (안드로이드 13부터 적용됨) -->
+        <item name="android:lineBreakWordStyle" tools:targetApi="33">phrase</item>
+    </style>
+    <style name="TextAppearance.WeatherWake" parent="TextAppearance.AppCompat">
+        <item name="fontFamily">@font/text</item>
+        <item name="android:fontFamily">@font/text</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.Menu">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/text_heavy</item>
+        <item name="android:fontFamily">@font/text_heavy</item>
+        <item name="android:textSize">21sp</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/text_heavy</item>
+        <item name="android:fontFamily">@font/text_heavy</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/text_bold</item>
+        <item name="android:fontFamily">@font/text_bold</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/text</item>
+        <item name="android:fontFamily">@font/text</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/text</item>
+        <item name="android:fontFamily">@font/text</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="fontFamily">@font/text_bold</item>
+        <item name="android:fontFamily">@font/text_bold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/text</item>
+        <item name="android:fontFamily">@font/text</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
     <style name="ShapeAppearance.WeatherWake.Large" parent="ShapeAppearance.Material3.LargeComponent">
-        <item name="cornerSize">20dp</item>
+        <item name="cornerSize">18dp</item>
     </style>
     <style name="ShapeAppearance.WeatherWake.Medium" parent="ShapeAppearance.Material3.MediumComponent">
         <item name="cornerSize">14dp</item>
     </style>
 
-    <!-- 알람 링 화면 – 완전 블랙
-         API 35+에서 statusBarColor/navigationBarColor는 deprecated.
-         edge-to-edge + windowBackground=#000000으로 시스템바 영역도 자연스럽게 검정으로 보임. -->
-    <style name="Theme.WeatherWake.AlarmRing" parent="Theme.WeatherWake">
-        <item name="android:colorBackground">#000000</item>
-        <item name="android:windowBackground">#000000</item>
-        <item name="colorSurface">#000000</item>
+    <!-- 설정 화면 위쪽 -->
+    <style name="Widget.WeatherWake.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="navigationIcon">@drawable/ic_back</item>
+        <item name="navigationIconTint">@color/ink</item>
+        <item name="navigationContentDescription">@string/action_back</item>
+        <item name="contentInsetStartWithNavigation">56dp</item>
+        <item name="titleTextAppearance">@style/TextAppearance.WeatherWake.ToolbarTitle</item>
+        <item name="subtitleTextAppearance">@style/TextAppearance.WeatherWake.ToolbarSubtitle</item>
+        <item name="titleTextColor">@color/ink</item>
+        <item name="subtitleTextColor">@color/ink_sub</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.ToolbarTitle">
+        <item name="fontFamily">@font/text_heavy</item>
+        <item name="android:fontFamily">@font/text_heavy</item>
+        <item name="android:textSize">22sp</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.ToolbarSubtitle">
+        <item name="android:textSize">13sp</item>
     </style>
 
-    <!-- Splash 화면 – DevKorea1m 브랜드 마크 2초 표시용.
-         배경은 브랜드 스펙의 dark-anchor(#0A0A0B) 로 순수 블랙과 시각적 동일.
-         Android 12+ 시스템 스플래시가 아이콘을 0.5초 잠깐 깜빡여 띄우는데,
-         여기서도 같은 검정 배경을 깔아 전환이 매끄럽게 느껴지도록 한다. -->
-    <style name="Theme.WeatherWake.Splash" parent="Theme.WeatherWake">
-        <item name="android:colorBackground">#0A0A0B</item>
-        <item name="android:windowBackground">#0A0A0B</item>
-        <item name="colorSurface">#0A0A0B</item>
+    <!-- 묶음 제목 ("반복 요일") -->
+    <style name="Widget.WeatherWake.SectionTitle" parent="Widget.WeatherWake.TextView">
+        <item name="android:fontFamily">@font/text_heavy</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:accessibilityHeading" tools:targetApi="28">true</item>
     </style>
+
+    <!-- 중요한 버튼은 검정, 나머지는 주황 테두리 -->
+    <style name="Base.WeatherWake.Button" parent="Widget.Material3.Button">
+        <item name="android:textAppearance">@style/TextAppearance.WeatherWake.Button</item>
+        <item name="android:textColor">@color/paper</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="backgroundTint">@color/ink</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="iconTint">@color/paper</item>
+        <item name="iconPadding">8dp</item>
+        <item name="iconSize">22dp</item>
+    </style>
+    <style name="Base.WeatherWake.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textAppearance">@style/TextAppearance.WeatherWake.Button.Outlined</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeColor">@color/line</item>
+        <item name="strokeWidth">1.5dp</item>
+        <item name="rippleColor">@color/line_soft</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.Button">
+        <item name="fontFamily">@font/text_heavy</item>
+        <item name="android:fontFamily">@font/text_heavy</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="TextAppearance.WeatherWake.Button.Outlined">
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- 흰 펼침 목록 (시·도, 도시) -->
+    <style name="Base.WeatherWake.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu">
+        <item name="hintEnabled">false</item>
+        <item name="boxBackgroundColor">@color/card</item>
+        <item name="boxStrokeColor">@color/dropdown_stroke</item>
+        <item name="boxStrokeWidth">1.5dp</item>
+        <item name="endIconDrawable">@drawable/ic_expand</item>
+        <item name="endIconTint">@color/line</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.WeatherWake.Medium</item>
+    </style>
+
+    <!-- 켜면 검정, 끄면 테두리만 -->
+    <style name="Base.WeatherWake.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/switch_thumb_color</item>
+        <item name="trackTint">@color/switch_track_color</item>
+        <item name="trackDecorationTint">@color/switch_border_color</item>
+    </style>
+
+    <!-- 알람이 울릴 때 화면 -->
+    <style name="Theme.WeatherWake.AlarmRing" parent="Theme.WeatherWake"/>
+
+    <!-- 시작 화면. 안드로이드 12 이상이 먼저 띄우는 아이콘 화면도 같은 종이색으로 이어지게 한다. -->
+    <style name="Theme.WeatherWake.Splash" parent="Theme.WeatherWake">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/paper</item>
+    </style>
+    <style name="Theme.WeatherWake.Splash.Dark">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/paper_dark</item>
+    </style>
+
+    <!-- 화면에서 쓰는 이름. 연필 모양에서는 values-night 가 연필 테두리를 덧붙인다. -->
+    <style name="Theme.WeatherWake" parent="Base.Theme.WeatherWake"/>
+    <style name="Widget.WeatherWake.Button" parent="Base.WeatherWake.Button"/>
+    <style name="Widget.WeatherWake.Button.Outlined" parent="Base.WeatherWake.Button.Outlined"/>
+    <style name="Widget.WeatherWake.Dropdown" parent="Base.WeatherWake.Dropdown"/>
+    <style name="Widget.WeatherWake.Switch" parent="Base.WeatherWake.Switch"/>
 </resources>

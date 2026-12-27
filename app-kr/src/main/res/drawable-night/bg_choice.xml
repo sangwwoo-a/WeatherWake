@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:state_selected="true">
+        <com.devkorea1m.weatherwake.PencilDrawable
+            android:radius="14dp"
+            android:color="@color/ink"
+            app:lineWidth="2.4dp"/>
+    </item>
+    <item>
+        <com.devkorea1m.weatherwake.PencilDrawable
+            android:radius="14dp"
+            android:color="@color/line_soft"
+            app:lineWidth="1.4dp"/>
+    </item>
+</selector>

@@ -12,3 +12,8 @@
     public static *** v(...);
     public static *** i(...);
 }
+
+# drawable XML 이 이름으로 만드는 클래스. R8 은 drawable 안의 이름을 보지 않는다.
+-keep class com.devkorea1m.weatherwake.PencilDrawable { <init>(); }
+# 테마가 이름으로 만드는 클래스
+-keep class com.devkorea1m.weatherwake.PencilViewInflater { <init>(); }

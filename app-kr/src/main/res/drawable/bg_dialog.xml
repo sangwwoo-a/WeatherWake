@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안내창 틀. 좌우 여백까지 가진다 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="18dp"
+    android:insetRight="18dp">
+    <shape>
+        <solid android:color="@color/paper"/>
+        <stroke android:width="2dp" android:color="@color/line"/>
+        <corners android:radius="18dp"/>
+    </shape>
+</inset>

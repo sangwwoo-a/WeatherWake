@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알람 화면의 버튼을 뺀 나머지. 자리가 모자라면(가로, 큰 글자) 그림과 시계가 먼저 줄어든다. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <!-- 그림은 장식이다. 날씨는 tvReason 이 글로 알려 준다. -->
+    <ImageView android:id="@+id/ivRing"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="226"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        tools:src="@drawable/ring_umbrella"/>
+
+    <!-- 오전/오후. 시계가 바뀔 때 AlarmRingActivity 가 맞춘다. -->
+    <TextView android:id="@+id/tvCurrentAmPm"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/text_heavy"
+        android:textColor="@color/ink"
+        android:textSize="19sp"/>
+
+    <!-- 울리는 동안 계속 간다. 기기가 24시간제여도 알람 카드와 같은 12시간제로 보인다. -->
+    <TextClock android:id="@+id/tvCurrentTime"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="176"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="24dp"
+        android:autoSizeMaxTextSize="150dp"
+        android:autoSizeStepGranularity="2dp"
+        android:fontFamily="@font/text_heavy"
+        android:format12Hour="h:mm"
+        android:format24Hour="h:mm"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/ink"/>
+
+    <!-- 앞당김: 울린 시각 ── 원래 시각 (앞당긴 알람만). 화면 읽기는 한 문장으로 읽는다. -->
+    <LinearLayout
+        android:id="@+id/rowMoved"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:importantForAccessibility="yes"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/tvMovedRing"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/text_heavy"
+                android:importantForAccessibility="no"
+                android:textColor="@color/ink"
+                android:textSize="28sp"
+                tools:text="6:50"/>
+
+            <View
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginStart="12dp"
+                android:background="@drawable/dot_filled"/>
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="7dp"
+                android:layout_weight="1"
+                android:background="@drawable/line_solid"/>
+
+            <View
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/dot_ring"/>
+
+            <TextView android:id="@+id/tvMovedOriginal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/text_bold"
+                android:importantForAccessibility="no"
+                android:textColor="@color/ink_sub"
+                android:textSize="28sp"
+                tools:text="7:20"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:text="@string/ring_label_rang_at"
+                android:textColor="@color/ink_sub"
+                android:textSize="13sp"/>
+
+            <TextView android:id="@+id/tvMovedBy"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/text_heavy"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:textColor="@color/ink"
+                android:textSize="14sp"
+                tools:text="30분 앞당김"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:text="@string/ring_label_original"
+                android:textColor="@color/ink_sub"
+                android:textSize="13sp"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 앞당긴 이유, 또는 비·눈이 없었다는 확인 -->
+    <TextView android:id="@+id/tvReason"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:textColor="@color/ink"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="비 예보가 있어\n평소보다 일찍 깨워드렸어요"/>
+</LinearLayout>
