@@ -2,6 +2,7 @@ package com.devkorea1m.weatherwake
 
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
+import android.text.format.DateFormat
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.LayoutInflater
@@ -12,7 +13,11 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
+import com.devkorea1m.weatherwake.data.model.WeatherConditionType
 import com.devkorea1m.weatherwake.databinding.ItemAlarmBinding
+import com.devkorea1m.weatherwake.worker.CheckOutcome
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
+import java.util.Date
 
 class AlarmAdapter(
     private val onToggle: (AlarmEntity) -> Unit,
@@ -39,6 +44,15 @@ class AlarmAdapter(
         onSelectionChanged(false, 0)
     }
 
+    /** 날씨 확인 결과는 알람 DB 밖에 있어 목록 비교로는 바뀐 걸 알 수 없다. 화면에 돌아올 때 다시 그린다. */
+    fun refreshCheckResults() = notifyDataSetChanged()
+
+    /** 화면이 켜진 채 [alarmId] 의 확인이 끝났을 때 그 카드만 다시 그린다. */
+    fun refreshCheckResult(alarmId: Int) {
+        val index = currentList.indexOfFirst { it.id == alarmId }
+        if (index >= 0) notifyItemChanged(index)
+    }
+
     // ── ViewHolder ────────────────────────────────────────────
     inner class ViewHolder(private val b: ItemAlarmBinding) : RecyclerView.ViewHolder(b.root) {
 
@@ -60,13 +74,18 @@ class AlarmAdapter(
                 b.tvSensitivitySummary.visibility = View.GONE
             }
 
-            // 앞당겨진 경우 이유 표시
-            if (alarm.isMoved && alarm.movedReason.isNotEmpty()) {
+            // 앞당겨진 경우 이유 표시. 한 번만 울리는 알람은 끄면 꺼진 채 isMoved 가 남으므로 켜진 것만 본다.
+            if (alarm.isEnabled && alarm.isMoved && alarm.movedReason.isNotEmpty()) {
                 b.tvMoved.text = movedReasonCardText(b.root.context, alarm.movedReason)
                 b.tvMoved.visibility = View.VISIBLE
             } else {
                 b.tvMoved.visibility = View.GONE
             }
+
+            // 마지막 날씨 확인 결과 (맑은 날에도 확인했다는 걸 보여 준다)
+            val check = lastCheckText(b.root.context, alarm)
+            b.tvLastCheck.text = check
+            b.tvLastCheck.visibility = if (check == null) View.GONE else View.VISIBLE
 
             // ── 선택 모드 UI ──────────────────────────────────
             val isSelected = alarm.id in selectedIds
@@ -150,6 +169,7 @@ class AlarmAdapter(
         b.tvWeatherStatus.alpha = contentAlpha
         b.switchWeather.alpha = contentAlpha
         b.tvMoved.alpha = contentAlpha
+        b.tvLastCheck.alpha = contentAlpha
         // switchEnabled, btnDelete는 알파 변경하지 않음 (항상 또렷하게)
     }
 
@@ -233,6 +253,28 @@ class AlarmAdapter(
             "RAIN" -> context.getString(R.string.moved_reason_card_rain)
             "SNOW" -> context.getString(R.string.moved_reason_card_snow)
             else -> context.getString(R.string.moved_reason_format, code)
+        }
+
+        /** "오전 5:30 날씨 확인 · 비·눈 예보 없음" 같은 한 줄. 보여 줄 결과가 없으면 null. */
+        private fun lastCheckText(context: android.content.Context, alarm: AlarmEntity): String? {
+            if (!alarm.isEnabled || !alarm.weatherTrigger) return null
+            val record = WeatherCheckLog.get(context, alarm.id) ?: return null
+            // 기록은 알람 화면도 읽으므로 울린 뒤에 지우지 않고 여기서 거른다.
+            if (!record.isBeforeRing(System.currentTimeMillis())) return null
+
+            val isSnow = record.weather == WeatherConditionType.SNOW
+            val result = when (record.outcome) {
+                CheckOutcome.CLEAR -> context.getString(R.string.last_check_clear)
+                CheckOutcome.ADVANCED -> context.getString(
+                    if (isSnow) R.string.last_check_advanced_snow else R.string.last_check_advanced_rain,
+                    record.advanceMin
+                )
+                else -> context.getString(
+                    if (isSnow) R.string.last_check_not_advanced_snow else R.string.last_check_not_advanced_rain
+                )
+            }
+            val time = DateFormat.getTimeFormat(context).format(Date(record.checkedAtMs))
+            return context.getString(R.string.last_check_format, time, result)
         }
 
         /**

@@ -6,4 +6,20 @@
     <string name="advance_45min">45 min</string>
     <string name="advance_one_hour">1 hour</string>
     <string name="label_current_location_gps">Current Location</string>
+    <!-- Weather check result notice (silent) -->
+    <string name="weather_check_channel_name">Weather check results</string>
+    <string name="weather_check_channel_desc">Silently tells you what the check before each alarm found</string>
+    <string name="weather_check_in_progress">Checking the weather for your alarm…</string>
+    <string name="weather_check_title_clear">No rain or snow expected</string>
+    <string name="weather_check_text_clear">Weather checked. Your alarm will ring at %1$s as set.</string>
+    <string name="weather_check_title_advanced_rain">Rain expected · alarm moved %1$d min earlier</string>
+    <string name="weather_check_title_advanced_snow">Snow expected · alarm moved %1$d min earlier</string>
+    <string name="weather_check_text_advanced">Your %1$s alarm will ring at %2$s.</string>
+    <string name="weather_check_title_light_rain">Light rain expected</string>
+    <string name="weather_check_title_light_snow">Light snow expected</string>
+    <string name="weather_check_text_below_threshold">It\'s below the level you chose, so your alarm will ring at %1$s as set.</string>
+    <string name="weather_check_title_rain">Rain expected</string>
+    <string name="weather_check_title_snow">Snow expected</string>
+    <string name="weather_check_text_advance_off">Early wake-up is set to None, so your alarm will ring at %1$s as set.</string>
+    <string name="weather_check_text_too_late">There wasn\'t enough time left to move it, so your alarm will ring at %1$s as set.</string>
 </resources>

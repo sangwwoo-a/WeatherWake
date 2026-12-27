@@ -29,4 +29,7 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play.services)
+
+    // 단위 테스트
+    testImplementation("junit:junit:4.13.2")
 }

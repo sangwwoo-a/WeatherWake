@@ -15,6 +15,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.devkorea1m.weatherwake.databinding.ActivityAlarmRingBinding
 import com.devkorea1m.weatherwake.util.AlarmScheduler
+import com.devkorea1m.weatherwake.worker.CheckOutcome
+import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,6 +29,7 @@ import java.util.Locale
  * 잠금을 풀지 않고 끄기·5분 더를 누를 수 있다. (예전 SYSTEM_ALERT_WINDOW 오버레이 방식은
  * Android 15 / Galaxy S25 대응 때 걷어냈다.)
  * 전체 화면 알림 권한이 없으면 시스템이 알림으로만 보여 주고, 사용자가 알림을 탭하면 열린다.
+ * 알림 자체를 거부했으면 울리는 동안 앱을 열 때 [RingScreenOpener] 가 연다.
  *
  * 흐름:
  *  - 끄기 버튼 → AlarmService로 ACTION_DISMISS 전송 → AlarmService가 소리·진동 정지 후
@@ -98,6 +101,11 @@ class AlarmRingActivity : AppCompatActivity() {
         // 앞당김 이유 표시
         if (isMoved && movedReason.isNotEmpty()) {
             b.tvReason.text = movedReasonRingText(movedReason)
+            b.tvReason.visibility = android.view.View.VISIBLE
+        } else if (runCatching { WeatherCheckLog.forRing(this, alarmId) }.getOrNull()?.outcome
+                == CheckOutcome.CLEAR) {
+            // 맑은 날에도 앱이 날씨를 보고 있었다는 걸 알 수 있게 한다.
+            b.tvReason.text = getString(R.string.message_woke_on_time_clear)
             b.tvReason.visibility = android.view.View.VISIBLE
         } else {
             b.tvReason.visibility = android.view.View.GONE

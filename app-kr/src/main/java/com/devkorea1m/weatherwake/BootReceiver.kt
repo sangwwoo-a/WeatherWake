@@ -1,5 +1,6 @@
 package com.devkorea1m.weatherwake
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -17,6 +18,8 @@ import kotlinx.coroutines.launch
  *  - 재부팅 (BOOT_COMPLETED, 일부 제조사의 QUICKBOOT_POWERON)
  *  - 앱 업데이트 (MY_PACKAGE_REPLACED)
  *  - 시간·시간대 변경 (TIME_SET, TIMEZONE_CHANGED)
+ *  - Android 12 에서 정확한 알람 권한을 허용했을 때. 권한이 없는 동안에는 알람 등록이
+ *    거부되므로, 허용한 직후 다시 등록하지 않으면 켜 둔 알람이 울리지 않는다.
  *
  * 이전에는 날씨 연동 알람만 복원해서, 날씨 연동을 끈 일반 알람은 재부팅 뒤 울리지 않았다.
  * 날씨 연동 알람의 "90분 전 날씨 체크" Worker 는 AlarmScheduler.schedule 안에서 함께 예약된다.
@@ -58,7 +61,8 @@ class BootReceiver : BroadcastReceiver() {
             "com.htc.intent.action.QUICKBOOT_POWERON",
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,      // "android.intent.action.TIME_SET"
-            Intent.ACTION_TIMEZONE_CHANGED
+            Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
         )
     }
 }

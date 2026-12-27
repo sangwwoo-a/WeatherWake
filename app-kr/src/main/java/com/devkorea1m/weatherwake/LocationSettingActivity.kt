@@ -21,6 +21,7 @@ import com.devkorea1m.weatherwake.data.repository.WeatherRepository
 import com.devkorea1m.weatherwake.databinding.ActivityLocationSettingBinding
 import com.devkorea1m.weatherwake.util.LatLon
 import com.devkorea1m.weatherwake.util.LocationHelper
+import com.devkorea1m.weatherwake.worker.WeatherCheckWorker
 import kotlinx.coroutines.launch
 
 class LocationSettingActivity : AppCompatActivity() {
@@ -664,6 +665,13 @@ class LocationSettingActivity : AppCompatActivity() {
         LocationHelper.getSavedLocation(this)?.let {
             b.tvCurrentLocation.text = getString(R.string.message_location_set, it.label)
         }
+
+        // 메인 화면에서 "현재 위치 사용" 을 고르고 온 경우 바로 감지를 시작한다.
+        // 화면 회전으로 다시 만들어질 때는 반복하지 않는다.
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_DETECT_NOW, false)) {
+            b.switchGps.isChecked = true   // 리스너가 설정 저장까지 처리
+            requestGpsAndDetect()
+        }
     }
 
     // ─── GPS ─────────────────────────────────────────────────
@@ -687,6 +695,7 @@ class LocationSettingActivity : AppCompatActivity() {
             val latLon = LocationHelper.getCurrentLocation(this@LocationSettingActivity)
             if (latLon != null) {
                 LocationHelper.saveLocation(this@LocationSettingActivity, latLon)
+                WeatherCheckWorker.checkDueNow(this@LocationSettingActivity)
                 b.tvCurrentLocation.text = getString(R.string.message_location_set, latLon.label)
                 // GPS 위치로 날씨 확인
                 when (val result = com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
@@ -782,7 +791,13 @@ class LocationSettingActivity : AppCompatActivity() {
         updateGpsButtonVisibility(false)
 
         LocationHelper.saveLocation(this, latLon)
+        WeatherCheckWorker.checkDueNow(this)
         b.tvCurrentLocation.text = getString(R.string.message_location_set, latLon.label)
         Toast.makeText(this, getString(R.string.message_location_set, latLon.label), Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        /** true 면 화면을 열자마자 현재 위치 감지를 시작한다. */
+        const val EXTRA_DETECT_NOW = "detect_now"
     }
 }

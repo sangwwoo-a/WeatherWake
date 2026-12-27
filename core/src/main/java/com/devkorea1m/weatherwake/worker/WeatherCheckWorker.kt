@@ -1,6 +1,9 @@
 package com.devkorea1m.weatherwake.worker
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.work.*
 import com.devkorea1m.weatherwake.data.db.AppDatabase
@@ -13,6 +16,8 @@ import com.devkorea1m.weatherwake.util.AlarmConstants
 import com.devkorea1m.weatherwake.util.AlarmScheduler
 import com.devkorea1m.weatherwake.util.DateTimeUtils
 import com.devkorea1m.weatherwake.util.LocationHelper
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "WeatherCheckWorker"
@@ -25,8 +30,11 @@ private const val TAG = "WeatherCheckWorker"
  * 2. GPS 또는 저장된 위치로 현재 날씨 API 호출
  * 3. 비/눈 감지 → 알람을 앞당겨 재등록
  * 4. 맑음 & 이미 앞당겨진 상태 → 원래 시각으로 복원
- * 5. 위치/네트워크 실패 시 → Result.retry() → WorkManager가 재시도
+ * 5. 위치/네트워크 실패 시 → 10분 뒤 확인 알람을 다시 걸어 재시도 (앞당길 시간이 남아 있을 때까지)
  * 6. 알람 시각이 이미 지난 경우 → Result.success()로 종료
+ * 7. 결론은 [WeatherCheckLog] 에 남기고 [WeatherCheckNotifier] 가 소리 없는 알림으로 알린다
+ *
+ * 시작 시각은 WorkManager 가 아니라 AlarmManager 가 맞춘다. 이유는 [WeatherCheckReceiver] 참고.
  */
 class WeatherCheckWorker(
     private val context: Context,
@@ -34,6 +42,15 @@ class WeatherCheckWorker(
 ) : CoroutineWorker(context, params) {
 
     private val db = AppDatabase.getInstance(context)
+
+    /** API 30 이하에서는 급한 작업이 포그라운드 서비스로 돌아서 이 정보가 없으면 예외가 난다. */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        WeatherCheckNotifier.createChannel(context)
+        return ForegroundInfo(
+            WeatherCheckNotifier.PROGRESS_NOTIFICATION_ID,
+            WeatherCheckNotifier.progressNotification(context)
+        )
+    }
 
     override suspend fun doWork(): Result {
         Log.i(TAG, "▶ doWork enter (alarmId input=${inputData.getInt(KEY_ALARM_ID, -1)})")
@@ -87,8 +104,8 @@ class WeatherCheckWorker(
             LocationHelper.getSavedLocation(context)
         }
         if (latLon == null) {
-            Log.w(TAG, "◂ EXIT retry: no location available")
-            return Result.retry()
+            Log.w(TAG, "◂ EXIT: no location available")
+            return retryLater(alarm, alarmMs)
         }
         Log.i(TAG, "  location: lat=${latLon.lat} lon=${latLon.lon} label=${latLon.label}")
 
@@ -107,12 +124,12 @@ class WeatherCheckWorker(
                     r.data
                 }
                 is AppResult.NetworkError -> {
-                    Log.w(TAG, "◂ EXIT retry: NetworkError code=${r.code} msg=${r.message}")
-                    return Result.retry()
+                    Log.w(TAG, "◂ EXIT: NetworkError code=${r.code} msg=${r.message}")
+                    return retryLater(alarm, alarmMs)
                 }
                 is AppResult.Error        -> {
-                    Log.w(TAG, "◂ EXIT retry: Error ${r.exception?.javaClass?.simpleName} msg=${r.message}")
-                    return Result.retry()
+                    Log.w(TAG, "◂ EXIT: Error ${r.exception?.javaClass?.simpleName} msg=${r.message}")
+                    return retryLater(alarm, alarmMs)
                 }
             }
         }
@@ -127,73 +144,80 @@ class WeatherCheckWorker(
                 "rainAdv=${alarm.rainAdvanceMin} snowAdv=${alarm.snowAdvanceMin} " +
                 "rainSens=${alarm.rainSensitivity} snowSens=${alarm.snowSensitivity}")
 
-        when (weather.conditionType) {
-            WeatherConditionType.RAIN -> {
-                val threshold = rainThreshold(alarm.rainSensitivity)
-                val advance   = alarm.rainAdvanceMin
-                // mm/h 수치가 있고 > 0 이면 임계값 비교 — "드리즐·혼합강수 같은 소량 강수는
-                // 민감도에 따라 거른다" 정책. 그게 아니면 (수치 null, 또는 실측 0 인데 공급자가
-                // precipitation 코드를 단언하는 경우) 민감도 "보통(2)" 이하일 때
-                // conditionType 만으로도 트리거. "둔감(3)" 은 폭우 원하는 의도이므로 여전히
-                // 실측 수치 검증 필수 — 여기선 null 이면 트리거 안 함.
-                //
-                // KMA 혼합강수(PTY 2/6)와 OWM 이슬비(3xx) 같이 "비가 오지만 mm/h 작게 보고"
-                // 되는 케이스에서 보통 민감도 사용자가 앞당김 혜택을 놓치던 문제(v1.7 이전)
-                // 해결. Cross-validation 이 RAIN 을 단언하면 일단 깨운다는 safety-first.
-                val triggered = if (rainMmh != null && rainMmh > 0f) rainMmh >= threshold
-                                else alarm.rainSensitivity <= 2
-                Log.i(TAG, "  RAIN branch: threshold=$threshold triggered=$triggered " +
-                        "diffMin($diffMin) > advance($advance)? ${diffMin > advance} isMoved=${alarm.isMoved}")
-                if (triggered && diffMin > advance && !alarm.isMoved) {
-                    Log.i(TAG, "  → ADVANCING alarm by $advance min, persisting isMoved=true")
-                    // movedReason 은 UI 에서 resource key 로 매핑되는 안정적 코드로 저장.
-                    // (conditionType.name = "RAIN"/"SNOW"). 이전엔 weather.description
-                    // 원문을 넣어서 "🧪 시뮬: 강우" 같은 내부 디버그 문구가 UI 에 노출되는
-                    // 버그가 있었음.
-                    val reasonCode = weather.conditionType.name
-                    db.alarmDao().setMoved(alarm.id, true, reasonCode)
-                    AlarmScheduler.schedule(context, alarm, advance, reasonCode,
-                        scheduleWeatherCheck = false)
-                } else {
-                    Log.i(TAG, "  → not advancing (conditions not all met)")
-                }
-            }
-            WeatherConditionType.SNOW -> {
-                val threshold = snowThreshold(alarm.snowSensitivity)
-                val advance   = alarm.snowAdvanceMin
-                // RAIN 과 동일 원칙: 수치 검증은 > 0 인 경우에만. 없거나 0 이면 보통 민감도까지
-                // 허용. 가벼운 눈발(KMA RN1="1mm 미만" → 0.1 로 파싱, 또는 OWM snow.1h 생략)
-                // 이 통근에 미치는 영향은 실제로 민감도 "보통" 사용자에게 깨울 가치 있음.
-                val triggered = if (snowMmh != null && snowMmh > 0f) snowMmh >= threshold
-                                else alarm.snowSensitivity <= 2
-                Log.i(TAG, "  SNOW branch: threshold=$threshold triggered=$triggered " +
-                        "diffMin($diffMin) > advance($advance)? ${diffMin > advance} isMoved=${alarm.isMoved}")
-                if (triggered && diffMin > advance && !alarm.isMoved) {
-                    Log.i(TAG, "  → ADVANCING alarm by $advance min, persisting isMoved=true")
-                    // movedReason 은 UI 에서 resource key 로 매핑되는 안정적 코드로 저장.
-                    // (conditionType.name = "RAIN"/"SNOW"). 이전엔 weather.description
-                    // 원문을 넣어서 "🧪 시뮬: 강우" 같은 내부 디버그 문구가 UI 에 노출되는
-                    // 버그가 있었음.
-                    val reasonCode = weather.conditionType.name
-                    db.alarmDao().setMoved(alarm.id, true, reasonCode)
-                    AlarmScheduler.schedule(context, alarm, advance, reasonCode,
-                        scheduleWeatherCheck = false)
-                } else {
-                    Log.i(TAG, "  → not advancing (conditions not all met)")
-                }
-            }
-            WeatherConditionType.CLEAR -> {
-                Log.i(TAG, "  CLEAR branch: isMoved=${alarm.isMoved} → " +
-                        if (alarm.isMoved) "restoring original time" else "no-op")
-                if (alarm.isMoved) {
-                    db.alarmDao().setMoved(alarm.id, false, "")
-                    AlarmScheduler.schedule(context, alarm.copy(isMoved = false, movedReason = ""), 0,
-                        scheduleWeatherCheck = false)
-                }
-            }
-        }
+        val outcome = WeatherCheckRules.decide(weather.conditionType, rainMmh, snowMmh, alarm, diffMin)
+        Log.i(TAG, "  outcome=$outcome isMoved=${alarm.isMoved}")
+
+        // 같은 이름의 작업이 REPLACE 로 이 작업을 취소해도, DB 의 앞당김 상태와 실제 알람이
+        // 어긋난 채로 끝나지 않도록 한 덩어리로 마친다.
+        withContext(NonCancellable) { applyOutcome(alarm, alarmMs, weather.conditionType, outcome) }
 
         Log.i(TAG, "◂ EXIT success: normal completion")
+        return Result.success()
+    }
+
+    private suspend fun applyOutcome(
+        alarm: AlarmEntity,
+        alarmMs: Long,
+        type: WeatherConditionType,
+        outcome: CheckOutcome
+    ) {
+        // 예보를 받아 오는 사이 사용자가 알람을 끄거나 바꿨으면 손대지 않는다.
+        // (바꾼 쪽에서 이미 새로 예약했다. 여기서 옛 내용으로 다시 걸면 끈 알람이 울린다.)
+        if (db.alarmDao().getAlarmById(alarm.id) != alarm) {
+            Log.w(TAG, "  alarm changed while checking, leaving it alone")
+            return
+        }
+
+        val advance = if (outcome == CheckOutcome.ADVANCED) {
+            WeatherCheckRules.advanceMinutes(type, alarm)
+        } else 0
+
+        when {
+            outcome == CheckOutcome.ADVANCED -> {
+                Log.i(TAG, "  → ADVANCING alarm by $advance min, persisting isMoved=true")
+                // movedReason 은 UI 에서 resource key 로 매핑되는 안정적 코드로 저장.
+                // (conditionType.name = "RAIN"/"SNOW"). 이전엔 weather.description
+                // 원문을 넣어서 "🧪 시뮬: 강우" 같은 내부 디버그 문구가 UI 에 노출되는
+                // 버그가 있었음.
+                val reasonCode = type.name
+                db.alarmDao().setMoved(alarm.id, true, reasonCode)
+                AlarmScheduler.schedule(context, alarm, advance, reasonCode,
+                    scheduleWeatherCheck = false)
+            }
+            outcome == CheckOutcome.CLEAR && alarm.isMoved -> {
+                Log.i(TAG, "  → restoring original time")
+                db.alarmDao().setMoved(alarm.id, false, "")
+                AlarmScheduler.schedule(context, alarm.copy(isMoved = false, movedReason = ""), 0,
+                    scheduleWeatherCheck = false)
+            }
+            // 앞당겨 둔 결과가 이미 기록돼 있으므로 덮어쓰지 않는다.
+            outcome == CheckOutcome.ALREADY_MOVED -> return
+        }
+
+        // 기록과 알림은 덤이다. 여기서 문제가 나도 위에서 맞춘 알람은 그대로여야 한다.
+        runCatching {
+            val record = CheckRecord(alarmMs, System.currentTimeMillis(), outcome, type, advance)
+            WeatherCheckLog.save(context, alarm.id, record)
+            WeatherCheckNotifier.createChannel(context)
+            WeatherCheckNotifier.notifyResult(context, alarm.id, record)
+        }.onFailure {
+            Log.w(TAG, "check result not shown: ${it.javaClass.simpleName} ${it.message}")
+        }
+    }
+
+    /**
+     * 위치나 네트워크 때문에 확인하지 못했을 때.
+     *
+     * Result.retry() 를 쓰지 않는 이유: WorkManager 의 재시도는 급한 작업으로 돌지 않아
+     * 도즈 중에는 다시 밀린다. 그래서 확인 알람을 새로 건다.
+     */
+    private fun retryLater(alarm: AlarmEntity, alarmMs: Long): Result {
+        val nextMs = WeatherCheckRules.nextRetryMs(System.currentTimeMillis(), alarmMs, alarm)
+        if (nextMs == null) {
+            Log.w(TAG, "  no time left to retry, alarm keeps its original time")
+            return Result.failure()
+        }
+        setCheckAlarm(context, alarm.id, nextMs)
         return Result.success()
     }
 
@@ -231,32 +255,17 @@ class WeatherCheckWorker(
     companion object {
         const val KEY_ALARM_ID = "alarm_id"
 
-        /**
-         * 비 민감도 → 임계 강수량 (mm/h) — 한국 우산 체감 기준
-         * 0=아주민감(0.1) 1=민감(0.5) 2=보통(1.0) 3=둔감(3.0)
-         */
-        fun rainThreshold(sensitivity: Int): Float = when (sensitivity) {
-            0    -> 0.1f
-            1    -> 0.5f
-            3    -> 3.0f
-            else -> 1.0f   // 2=보통(기본)
-        }
-
-        /**
-         * 눈 민감도 → 임계 적설량 (mm/h 기준, 1cm ≈ 1mm water equiv.)
-         * 0=아주민감(0.5) 1=민감(1.0) 2=보통(3.0) 3=둔감(10.0)
-         */
-        fun snowThreshold(sensitivity: Int): Float = when (sensitivity) {
-            0    -> 0.5f
-            1    -> 1.0f
-            3    -> 10.0f
-            else -> 3.0f   // 2=보통(기본)
-        }
         private const val WORK_NAME_PREFIX = "weather_check_alarm_"
 
+        /** 확인 알람이 어떤 이유로든 안 울렸을 때를 대비한 예비 작업의 지연. */
+        private const val BACKUP_DELAY_MIN = 5L
+
         /**
-         * 알람 [WEATHER_CHECK_BEFORE_MIN]분 전에 날씨 체크 1회 예약.
-         * 실패 시 WorkManager가 [WORKER_BACKOFF_MIN]분 간격으로 재시도.
+         * 알람 [AlarmConstants.WEATHER_CHECK_BEFORE_MIN]분 전에 날씨 체크 1회 예약.
+         *
+         * 이미 그 시각이 지났으면 바로 확인한다. 아니면 확인 알람을 걸고, 5분 뒤로 WorkManager
+         * 예비 작업도 하나 둔다. 확인 알람이 제때 울리면 [runNow] 가 같은 이름으로 예비 작업을
+         * 대신하므로 보통은 한 번만 확인한다.
          */
         fun scheduleFor(
             context: Context,
@@ -270,29 +279,84 @@ class WeatherCheckWorker(
                 alarm.hour, alarm.minute, alarm.repeatDays, fromMs = fromMs
             )
             val checkMs = alarmMs - TimeUnit.MINUTES.toMillis(AlarmConstants.WEATHER_CHECK_BEFORE_MIN)
-            val delayMs = (checkMs - System.currentTimeMillis()).coerceAtLeast(0L)
+            val delayMs = checkMs - System.currentTimeMillis()
 
-            val request = OneTimeWorkRequestBuilder<WeatherCheckWorker>()
-                .setInputData(workDataOf(KEY_ALARM_ID to alarm.id))
-                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            if (delayMs <= 0L) {
+                cancelCheckAlarm(context, alarm.id)
+                runNow(context, alarm.id)
+                return
+            }
+
+            setCheckAlarm(context, alarm.id, checkMs)
+            val backup = requestBuilder(alarm.id)
+                .setInitialDelay(
+                    delayMs + TimeUnit.MINUTES.toMillis(BACKUP_DELAY_MIN), TimeUnit.MILLISECONDS
+                )
+                .build()
+            enqueue(context, alarm.id, backup)
+        }
+
+        /** 지금 바로 확인. 할당량이 남아 있으면 도즈·절전의 영향을 덜 받는 급한 작업으로 돈다. */
+        fun runNow(context: Context, alarmId: Int): Operation = enqueue(
+            context, alarmId,
+            requestBuilder(alarmId)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+        )
+
+        /** 90분 안에 울릴 알람 중 아직 확인하지 못한 것을 지금 확인한다. 지역을 새로 정한 직후에 쓴다. */
+        fun checkDueNow(context: Context) = context.sendBroadcast(checkIntent(context))
+
+        fun cancelFor(context: Context, alarmId: Int) {
+            WorkManager.getInstance(context).cancelUniqueWork(workName(alarmId))
+            cancelCheckAlarm(context, alarmId)
+            // 꺼지거나 바뀐 알람의 지난 결과가 알림이나 카드에 남지 않게 한다.
+            WeatherCheckNotifier.cancel(context, alarmId)
+            WeatherCheckLog.remove(context, alarmId)
+        }
+
+        private fun requestBuilder(alarmId: Int) =
+            OneTimeWorkRequestBuilder<WeatherCheckWorker>()
+                .setInputData(workDataOf(KEY_ALARM_ID to alarmId))
                 .setBackoffCriteria(BackoffPolicy.LINEAR, AlarmConstants.WORKER_BACKOFF_MIN, TimeUnit.MINUTES)
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
                         .build()
                 )
-                .build()
 
+        private fun enqueue(context: Context, alarmId: Int, request: OneTimeWorkRequest): Operation =
             WorkManager.getInstance(context).enqueueUniqueWork(
-                workName(alarm.id),
+                workName(alarmId),
                 ExistingWorkPolicy.REPLACE,
                 request
             )
+
+        /** 도즈 중에도 [atMs] 에 울리는 확인 알람. 사용자에게 보이거나 들리지 않는다. */
+        private fun setCheckAlarm(context: Context, alarmId: Int, atMs: Long) {
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            val pi = PendingIntent.getBroadcast(
+                context, alarmId, checkIntent(context),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            try {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+            } catch (e: SecurityException) {
+                // Android 12 에서 정확한 알람 권한을 끈 경우. 조금 늦어도 도즈 중에 울리기는 한다.
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+            }
         }
 
-        fun cancelFor(context: Context, alarmId: Int) {
-            WorkManager.getInstance(context).cancelUniqueWork(workName(alarmId))
+        private fun cancelCheckAlarm(context: Context, alarmId: Int) {
+            val pi = PendingIntent.getBroadcast(
+                context, alarmId, checkIntent(context),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            ) ?: return
+            context.getSystemService(AlarmManager::class.java).cancel(pi)
+            pi.cancel()
         }
+
+        private fun checkIntent(context: Context) = Intent(context, WeatherCheckReceiver::class.java)
 
         private fun workName(alarmId: Int) = "$WORK_NAME_PREFIX$alarmId"
     }
