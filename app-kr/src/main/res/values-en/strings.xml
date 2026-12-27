@@ -100,7 +100,7 @@
 
     <!-- Notification permission pre-prompt (Android 13+). Shown before the system dialog to build trust and clarify we don\'t send ad/marketing pushes. -->
     <string name="message_notif_rationale_title">🔔 About Notification Permission</string>
-    <string name="message_notif_rationale_body">WeatherWake uses notifications only for:\n\n• Ringing your alarms (lock-screen display)\n• A system notification showing an alarm is ringing\n• The result of the weather check before each alarm (silent)\n\nWeatherWake will never send advertising, marketing, or promotional notifications.\n\nIf you decline, alarms will still make a sound, but the button to stop them won\'t appear on screen.</string>
+    <string name="message_notif_rationale_body">WeatherWake uses notifications only for:\n\n• Ringing your alarms (lock-screen display)\n• A system notification showing an alarm is ringing\n• The result of the weather check before each alarm (silent)\n\nWeatherWake will never send advertising, marketing, or promotional notifications.\n\nIf you decline, alarms will still make a sound, but you\'ll have to open the app to stop them.</string>
     <string name="action_notif_rationale_proceed">Continue &amp; request permission</string>
     <string name="action_notif_rationale_later">Later</string>
     <string name="dialog_weather_notice_title">━ Settings for this alarm ━</string>
@@ -233,7 +233,7 @@
     <string name="action_use_current_location">Use current location</string>
     <string name="action_choose_city">Choose a city</string>
     <string name="action_set_location">Set area</string>
-    <string name="setup_notice_notification">Notifications are off. Your alarm will make a sound, but the button to stop it won\'t appear on screen.</string>
+    <string name="setup_notice_notification">Notifications are off. When your alarm rings, you\'ll have to open the app to stop it.</string>
     <string name="setup_notice_exact_alarm">The \'Alarms &amp; reminders\' permission is off, so your alarms can\'t ring. Please turn it on.</string>
     <string name="setup_notice_location">No area is set for the weather check. Your alarm can\'t move earlier for rain or snow until you set one.</string>
     <string name="setup_notice_full_screen">Turn on full-screen notifications to stop the alarm right from your lock screen.</string>

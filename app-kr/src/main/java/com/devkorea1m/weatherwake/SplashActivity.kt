@@ -59,6 +59,8 @@ class SplashActivity : AppCompatActivity() {
         // 지정 시간 후 MainActivity 로 전환.
         // Handler 는 main looper 기준으로 안전하게 delay 예약.
         Handler(Looper.getMainLooper()).postDelayed({
+            // 알람이 울리는 중이라 RingScreenOpener 가 알람 화면으로 넘긴 경우.
+            if (isFinishing || isDestroyed) return@postDelayed
             startActivity(Intent(this, MainActivity::class.java))
             // finishAfterTransition 은 Android 기본 activity 전환 애니메이션을 활용해
             // Splash → MainActivity 페이드가 부드럽게 이어지도록 한다.

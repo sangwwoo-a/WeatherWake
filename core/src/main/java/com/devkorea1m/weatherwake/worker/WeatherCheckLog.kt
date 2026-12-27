@@ -21,6 +21,9 @@ data class CheckRecord(
     val weather: WeatherConditionType,
     val advanceMin: Int
 ) {
+    /** 이 결과대로 알람이 울리기 전인지. 울린 뒤에는 지난 결과라 카드에 보여 주지 않는다. */
+    fun isBeforeRing(nowMs: Long): Boolean = nowMs in checkedAtMs until alarmMs - advanceMin * 60_000L
+
     fun encode(): String =
         listOf(alarmMs, checkedAtMs, outcome.name, weather.name, advanceMin).joinToString("|")
 

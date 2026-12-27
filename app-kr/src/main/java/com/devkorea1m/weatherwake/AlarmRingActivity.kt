@@ -29,6 +29,7 @@ import java.util.Locale
  * 잠금을 풀지 않고 끄기·5분 더를 누를 수 있다. (예전 SYSTEM_ALERT_WINDOW 오버레이 방식은
  * Android 15 / Galaxy S25 대응 때 걷어냈다.)
  * 전체 화면 알림 권한이 없으면 시스템이 알림으로만 보여 주고, 사용자가 알림을 탭하면 열린다.
+ * 알림 자체를 거부했으면 울리는 동안 앱을 열 때 [RingScreenOpener] 가 연다.
  *
  * 흐름:
  *  - 끄기 버튼 → AlarmService로 ACTION_DISMISS 전송 → AlarmService가 소리·진동 정지 후

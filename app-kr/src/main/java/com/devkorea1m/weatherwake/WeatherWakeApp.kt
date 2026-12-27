@@ -36,6 +36,7 @@ class WeatherWakeApp : Application() {
             weatherOverride    = if (BuildConfig.DEBUG) BuildConfig.WEATHER_OVERRIDE else ""
         )
         createNotificationChannels()
+        registerActivityLifecycleCallbacks(RingScreenOpener())
     }
 
     private fun createNotificationChannels() {

@@ -74,8 +74,8 @@ class AlarmAdapter(
                 b.tvSensitivitySummary.visibility = View.GONE
             }
 
-            // 앞당겨진 경우 이유 표시
-            if (alarm.isMoved && alarm.movedReason.isNotEmpty()) {
+            // 앞당겨진 경우 이유 표시. 한 번만 울리는 알람은 끄면 꺼진 채 isMoved 가 남으므로 켜진 것만 본다.
+            if (alarm.isEnabled && alarm.isMoved && alarm.movedReason.isNotEmpty()) {
                 b.tvMoved.text = movedReasonCardText(b.root.context, alarm.movedReason)
                 b.tvMoved.visibility = View.VISIBLE
             } else {
@@ -255,14 +255,12 @@ class AlarmAdapter(
             else -> context.getString(R.string.moved_reason_format, code)
         }
 
-        /** 하루가 지난 확인 결과는 오늘 것으로 오해할 수 있어 보여 주지 않는다. */
-        private const val CHECK_VISIBLE_MS = 18L * 60 * 60 * 1000
-
         /** "오전 5:30 날씨 확인 · 비·눈 예보 없음" 같은 한 줄. 보여 줄 결과가 없으면 null. */
         private fun lastCheckText(context: android.content.Context, alarm: AlarmEntity): String? {
             if (!alarm.isEnabled || !alarm.weatherTrigger) return null
             val record = WeatherCheckLog.get(context, alarm.id) ?: return null
-            if (System.currentTimeMillis() - record.checkedAtMs !in 0..CHECK_VISIBLE_MS) return null
+            // 기록은 알람 화면도 읽으므로 울린 뒤에 지우지 않고 여기서 거른다.
+            if (!record.isBeforeRing(System.currentTimeMillis())) return null
 
             val isSnow = record.weather == WeatherConditionType.SNOW
             val result = when (record.outcome) {

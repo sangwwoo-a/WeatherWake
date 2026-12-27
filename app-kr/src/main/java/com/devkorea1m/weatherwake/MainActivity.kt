@@ -138,6 +138,12 @@ class MainActivity : AppCompatActivity() {
                 WeatherCheckLog.savedAlarmIds(this@MainActivity).collect(adapter::refreshCheckResult)
             }
         }
+        // 이 화면을 보는 중에 알람이 울리면 지난 확인 결과를 카드에서 바로 뺀다.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RingingAlarm.changes.collect { adapter.refreshCheckResults() }
+            }
+        }
 
         b.fabAdd.setOnClickListener {
             alarmEditor.launch(Intent(this, AlarmSettingActivity::class.java))

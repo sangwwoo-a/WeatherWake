@@ -7,7 +7,7 @@ package com.devkorea1m.weatherwake.setup
  * 켜 둔 알람에 실제로 영향이 있는 것만 가장 중요한 것부터 하나 보여 준다.
  */
 enum class SetupNotice {
-    /** 알림이 꺼져 있으면 소리는 나도 끄기 버튼이 화면에 뜨지 않는다. */
+    /** 알림이 꺼져 있으면 소리는 나도 끄기 버튼이 저절로 뜨지 않아 앱을 열어야 끌 수 있다. */
     NOTIFICATION,
     /** 정확한 알람 권한이 없으면 알람 등록 자체가 거부된다 (Android 12). */
     EXACT_ALARM,
