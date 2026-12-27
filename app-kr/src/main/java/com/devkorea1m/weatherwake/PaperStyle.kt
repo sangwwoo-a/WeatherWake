@@ -21,7 +21,7 @@ enum class PaperStyle(private val nightMode: Int, private val uiType: Int) {
     PENCIL(AppCompatDelegate.MODE_NIGHT_YES, Configuration.UI_MODE_TYPE_NORMAL),
     DARK(AppCompatDelegate.MODE_NIGHT_NO, Configuration.UI_MODE_TYPE_APPLIANCE);
 
-    /** 앱이 켜질 때 부른다. 나머지 반은 [PaperActivity] 가 화면마다 맞춘다. */
+    /** 앱이 켜질 때 부른다. 화면마다 쓸 자원은 [PaperActivity] 가 맞춘다. */
     fun apply() = AppCompatDelegate.setDefaultNightMode(nightMode)
 
     /** [activity] 를 이 색상으로 다시 그린다. */
@@ -41,16 +41,21 @@ enum class PaperStyle(private val nightMode: Int, private val uiType: Int) {
         }
     }
 
-    /** 화면에 덧씌울 설정. [PaperActivity] 가 쓴다. */
-    fun screenConfig() = Configuration().apply { uiMode = uiType }
+    private val uiMode =
+        uiType or if (nightMode == AppCompatDelegate.MODE_NIGHT_YES) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+
+    /**
+     * 화면에 덧씌울 설정. [PaperActivity] 가 쓴다.
+     * 연필(`-night`)도 여기서 함께 정한다. AppCompat 에만 맡기면 다른 화면에 다녀온 뒤 새로 꺼내는 그림이 주황으로 나온다.
+     */
+    fun screenConfig() = Configuration().also { it.uiMode = uiMode }
 
     fun save(context: Context) = prefs(context).edit { putString(KEY, name) }
 
     /** 지금 색상과 상관없이 이 색상의 자원을 꺼내 쓰는 Context. 고르는 창의 견본에 쓴다. */
     fun contextOf(context: Context): Context {
-        val night = if (this == PENCIL) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
         val config = Configuration(context.resources.configuration)
-        config.uiMode = uiType or night
+        config.uiMode = uiMode
         return context.createConfigurationContext(config)
     }
 

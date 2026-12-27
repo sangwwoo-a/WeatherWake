@@ -35,39 +35,53 @@
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/label_alarm_time"/>
 
-            <!-- 반복 요일 -->
-            <LinearLayout
-                android:layout_width="match_parent"
+            <!-- 반복 -->
+            <TextView
+                style="@style/Widget.WeatherWake.SectionTitle"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:text="@string/label_repeat_days"/>
 
-                <TextView
-                    style="@style/Widget.WeatherWake.SectionTitle"
-                    android:layout_width="0dp"
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupRepeat"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                app:checkedChip="@id/chipWeekly"
+                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingVertical="0dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipWeekly"
+                    style="@style/Widget.WeatherWake.Chip"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/label_repeat_days"/>
+                    android:text="@string/repeat_weekly"/>
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipBiweekly"
+                    style="@style/Widget.WeatherWake.Chip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/repeat_biweekly"/>
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipEveryOtherDay"
+                    style="@style/Widget.WeatherWake.Chip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/repeat_every_other_day"/>
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipNoRepeat"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.WeatherWake.Chip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:foreground="@drawable/fg_chip"
-                    android:text="@string/label_no_repeat"
-                    android:textColor="@color/chip_day_text"
-                    android:textSize="14sp"
-                    app:checkedIconVisible="false"
-                    app:chipBackgroundColor="@color/chip_no_repeat_bg"
-                    app:chipCornerRadius="21dp"
-                    app:chipEndPadding="12dp"
-                    app:chipMinHeight="42dp"
-                    app:chipStartPadding="12dp"
-                    app:chipStrokeColor="@color/chip_no_repeat_stroke"
-                    app:chipStrokeWidth="1.5dp"/>
-            </LinearLayout>
+                    android:text="@string/label_no_repeat"/>
+            </com.google.android.material.chip.ChipGroup>
 
             <LinearLayout
                 android:id="@+id/chipGroupDays"
@@ -230,6 +244,45 @@
                         android:textSize="15sp"/>
                 </FrameLayout>
 
+            </LinearLayout>
+
+            <!-- 격주·격일이 처음 울리는 날 -->
+            <LinearLayout
+                android:id="@+id/groupFirstDay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/Widget.WeatherWake.SectionTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_first_day"/>
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupFirstDay"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:chipSpacingHorizontal="8dp"
+                    app:chipSpacingVertical="0dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipFirstDay1"
+                        style="@style/Widget.WeatherWake.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"/>
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipFirstDay2"
+                        style="@style/Widget.WeatherWake.Chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"/>
+                </com.google.android.material.chip.ChipGroup>
             </LinearLayout>
 
             <TextView

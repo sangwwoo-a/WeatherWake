@@ -9,14 +9,17 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.view.isVisible
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.databinding.ActivityAlarmSettingBinding
 import com.devkorea1m.weatherwake.databinding.DialogWeatherNoticeBinding
 import com.devkorea1m.weatherwake.domain.Region
 import com.devkorea1m.weatherwake.sound.SoundPickerActivity
+import com.devkorea1m.weatherwake.util.DateTimeUtils
 import com.devkorea1m.weatherwake.util.currentRegion
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
 import com.devkorea1m.weatherwake.weather.WeatherRainActivity
+import java.time.LocalDate
 
 class AlarmSettingActivity : PaperActivity() {
 
@@ -25,6 +28,8 @@ class AlarmSettingActivity : PaperActivity() {
 
         /** 결과 Intent: 저장한 알람이 날씨 연동인지 (Boolean) */
         const val EXTRA_SAVED_WEATHER_LINKED = "saved_weather_linked"
+
+        private const val STATE_REPEAT_ANCHOR = "repeat_anchor"
     }
 
     private lateinit var b: ActivityAlarmSettingBinding
@@ -79,7 +84,7 @@ class AlarmSettingActivity : PaperActivity() {
         editAlarmId = intent.getIntExtra(EXTRA_ALARM_ID, -1)
 
         setDayChips(0b0111110)   // 신규 알람 기본값: 주중(월~금)만 선택
-        setupNoRepeatChip()
+        setupRepeat()
 
         // 날씨 스위치 → 버튼 텍스트 토글
         b.switchWeather.setOnCheckedChangeListener { _, isChecked ->
@@ -107,7 +112,7 @@ class AlarmSettingActivity : PaperActivity() {
         b.etLabel.setText(alarm.label)
         b.switchWeather.isChecked = alarm.weatherTrigger
         b.btnSave.text = if (alarm.weatherTrigger) getString(R.string.action_weather_setup) else getString(R.string.action_sound_setup)
-        setDayChips(alarm.repeatDays)
+        showRepeat(alarm)
 
         pendingSoundUri        = alarm.soundUri
         pendingSoundName       = alarm.soundName
@@ -117,40 +122,84 @@ class AlarmSettingActivity : PaperActivity() {
         pendingSnowSensitivity = alarm.snowSensitivity
     }
 
-    // ─── 요일 칩 ────────────────────────────────────────────────
+    // ─── 반복 ──────────────────────────────────────────────────
 
-    private fun setDayChips(mask: Int) {
-        val chips = listOf(b.chipSun, b.chipMon, b.chipTue, b.chipWed, b.chipThu, b.chipFri, b.chipSat)
-        if (mask == 0) {
-            chips.forEach { it.isChecked = false; it.isEnabled = false }
-            b.chipNoRepeat.isChecked = true
-        } else {
-            chips.forEachIndexed { i, chip ->
-                chip.isEnabled = true
-                chip.isChecked = (mask and (1 shl i)) != 0
-            }
-            b.chipNoRepeat.isChecked = false
+    private val dayChips get() = listOf(b.chipSun, b.chipMon, b.chipTue, b.chipWed, b.chipThu, b.chipFri, b.chipSat)
+
+    /** 격주·격일의 첫날로 고를 수 있는 두 날짜. 빠른 날이 먼저다. */
+    private var firstDays: List<LocalDate> = emptyList()
+
+    /** 격주·격일의 기준 날짜. null 이면 아직 고르지 않아 빠른 날을 쓴다. */
+    private var repeatAnchor: Long? = null
+
+    private fun showRepeat(alarm: AlarmEntity) {
+        b.chipGroupRepeat.check(when {
+            alarm.repeatDays == 0 -> R.id.chipNoRepeat
+            alarm.repeatMode == AlarmEntity.BIWEEKLY -> R.id.chipBiweekly
+            alarm.repeatMode == AlarmEntity.EVERY_OTHER_DAY -> R.id.chipEveryOtherDay
+            else -> R.id.chipWeekly
+        })
+        if (alarm.repeatDays != 0 && alarm.repeatMode != AlarmEntity.EVERY_OTHER_DAY) setDayChips(alarm.repeatDays)
+        repeatAnchor = alarm.repeatAnchor.takeIf { RepeatText.needsFirstDay(alarm) }
+        refreshRepeat()
+    }
+
+    private fun setDayChips(mask: Int) =
+        dayChips.forEachIndexed { i, chip -> chip.isChecked = (mask and (1 shl i)) != 0 }
+
+    private fun setupRepeat() {
+        b.chipGroupRepeat.setOnCheckedStateChangeListener { _, _ ->
+            repeatAnchor = null   // 격주의 기준 날짜는 격일에서 뜻이 다르다
+            refreshRepeat()
+        }
+        dayChips.forEach { it.setOnCheckedChangeListener { _, _ -> refreshRepeat() } }
+        b.timePicker.onChange = ::refreshRepeat
+        listOf(b.chipFirstDay1, b.chipFirstDay2).forEachIndexed { i, chip ->
+            chip.setOnClickListener { repeatAnchor = firstDays.getOrNull(i)?.toEpochDay() }
+        }
+        refreshRepeat()
+    }
+
+    /** 고른 반복에 맞는 칸만 보여 주고, 첫날 두 개를 요일과 시각에 맞춰 다시 쓴다. */
+    private fun refreshRepeat() {
+        val alarm = withRepeat(AlarmEntity(hour = b.timePicker.targetHour, minute = b.timePicker.targetMinute))
+        b.chipGroupDays.isVisible = b.chipWeekly.isChecked || b.chipBiweekly.isChecked
+        val needsFirstDay = RepeatText.needsFirstDay(alarm)
+        b.groupFirstDay.isVisible = needsFirstDay
+        if (!needsFirstDay) return
+
+        firstDays = DateTimeUtils.firstDayChoices(alarm)
+        b.chipFirstDay1.text = RepeatText.date(this, firstDays[0])
+        b.chipFirstDay2.text = RepeatText.date(this, firstDays[1])
+        // 이미 고른 쪽은 요일이나 시각을 바꿔도 같은 주(같은 차례)로 남긴다.
+        val second = repeatAnchor != null && DateTimeUtils.ringsOn(alarm, firstDays[1])
+        b.chipGroupFirstDay.check(if (second) R.id.chipFirstDay2 else R.id.chipFirstDay1)
+    }
+
+    /** 화면에서 고른 반복을 [alarm] 에 담는다. */
+    private fun withRepeat(alarm: AlarmEntity): AlarmEntity {
+        val mask = dayChips.foldIndexed(0) { i, acc, chip -> if (chip.isChecked) acc or (1 shl i) else acc }
+        val days = if (mask == 0) 0b1111111 else mask
+        return when {
+            b.chipNoRepeat.isChecked -> alarm.copy(repeatDays = 0)
+            b.chipEveryOtherDay.isChecked -> alarm.copy(repeatDays = 0b1111111, repeatMode = AlarmEntity.EVERY_OTHER_DAY)
+            b.chipBiweekly.isChecked -> alarm.copy(repeatDays = days, repeatMode = AlarmEntity.BIWEEKLY)
+            else -> alarm.copy(repeatDays = days)
+        }.let { repeat ->
+            if (!RepeatText.needsFirstDay(repeat)) repeat
+            else repeat.copy(repeatAnchor = repeatAnchor ?: DateTimeUtils.firstDayChoices(repeat).first().toEpochDay())
         }
     }
 
-    private fun setupNoRepeatChip() {
-        val chips = listOf(b.chipSun, b.chipMon, b.chipTue, b.chipWed, b.chipThu, b.chipFri, b.chipSat)
-        b.chipNoRepeat.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked) chips.forEach { it.isChecked = false; it.isEnabled = false }
-            else           chips.forEach { it.isEnabled = true }
-        }
-        chips.forEach { chip ->
-            chip.setOnCheckedChangeListener { _, isChecked ->
-                if (isChecked) b.chipNoRepeat.isChecked = false
-            }
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        repeatAnchor?.let { outState.putLong(STATE_REPEAT_ANCHOR, it) }
     }
 
-    private fun getRepeatDays(): Int {
-        if (b.chipNoRepeat.isChecked) return 0
-        val chips = listOf(b.chipSun, b.chipMon, b.chipTue, b.chipWed, b.chipThu, b.chipFri, b.chipSat)
-        val mask = chips.foldIndexed(0) { i, acc, chip -> if (chip.isChecked) acc or (1 shl i) else acc }
-        return if (mask == 0) 0b1111111 else mask
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        if (savedInstanceState.containsKey(STATE_REPEAT_ANCHOR)) repeatAnchor = savedInstanceState.getLong(STATE_REPEAT_ANCHOR)
+        refreshRepeat()
     }
 
     // ─── 화면 이동 ───────────────────────────────────────────────
@@ -182,11 +231,10 @@ class AlarmSettingActivity : PaperActivity() {
         rainAdvanceMin: Int, snowAdvanceMin: Int,
         rainSensitivity: Int, snowSensitivity: Int
     ) {
-        val alarm = AlarmEntity(
+        val alarm = withRepeat(AlarmEntity(
             id              = if (editAlarmId != -1) editAlarmId else 0,
             hour            = b.timePicker.hour,
             minute          = b.timePicker.minute,
-            repeatDays      = getRepeatDays(),
             label           = b.etLabel.text.toString().ifBlank { getString(R.string.label_default_alarm_label) },
             weatherTrigger  = b.switchWeather.isChecked,
             rainAdvanceMin  = rainAdvanceMin,
@@ -195,7 +243,7 @@ class AlarmSettingActivity : PaperActivity() {
             soundName       = soundName,
             rainSensitivity = rainSensitivity,
             snowSensitivity = snowSensitivity
-        )
+        ))
         // 날씨 연동 알람은 저장 직전에 작동 방식 안내 다이얼로그를 띄워 명시적 동의를 받는다.
         // 법적 고지 + 사용자 인지 확인 역할.
         if (alarm.weatherTrigger) {
@@ -213,7 +261,7 @@ class AlarmSettingActivity : PaperActivity() {
         notice.tvNoticeName.text = SpannableStringBuilder(alarm.label).apply {
             setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(ForegroundColorSpan(getColor(R.color.ink)), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            append(" · ").append(formatRepeatLabel(alarm.repeatDays))
+            append(" · ").append(RepeatText.onCard(this@AlarmSettingActivity, alarm))
         }
         // 지금 저장된 지역에 따라 날씨를 가져오는 곳이 다르다. 해외에서 알람을 고칠 때도 맞게 나온다.
         notice.tvNoticeBody.setText(when (currentRegion(this)) {
@@ -251,7 +299,7 @@ class AlarmSettingActivity : PaperActivity() {
             snowAdvancedTime,       // %4$s
             alarm.rainAdvanceMin,   // %5$d
             alarm.snowAdvanceMin,   // %6$d
-            formatRepeatLabel(alarm.repeatDays),  // %7$s
+            RepeatText.pattern(this, alarm),  // %7$s
             alarm.label             // %8$s
         )
         showPaperDialog(
@@ -294,36 +342,6 @@ class AlarmSettingActivity : PaperActivity() {
             i = end + 1
         }
         return spannable
-    }
-
-    /**
-     * repeatDays 비트마스크를 사용자 친화적 라벨로 변환.
-     *   0                 → "한 번만" / "(one-time)"
-     *   0b1111111 (127)   → "매일" / "every day"
-     *   0b0111110 (62)    → "평일(월~금)" / "on weekdays"
-     *   0b1000001 (65)    → "주말(토·일)" / "on weekends"
-     *   기타              → 선택 요일을 "·"로 연결 (예: "월·수·금")
-     */
-    private fun formatRepeatLabel(repeatDays: Int): String = when (repeatDays) {
-        0         -> getString(R.string.dialog_repeat_once)
-        0b1111111 -> getString(R.string.dialog_repeat_every_day)
-        0b0111110 -> getString(R.string.dialog_repeat_weekdays)
-        0b1000001 -> getString(R.string.dialog_repeat_weekends)
-        else -> {
-            // bit0=일, bit1=월, ..., bit6=토
-            val dayNames = listOf(
-                getString(R.string.day_sun),
-                getString(R.string.day_mon),
-                getString(R.string.day_tue),
-                getString(R.string.day_wed),
-                getString(R.string.day_thu),
-                getString(R.string.day_fri),
-                getString(R.string.day_sat)
-            )
-            dayNames
-                .filterIndexed { i, _ -> (repeatDays and (1 shl i)) != 0 }
-                .joinToString("·")
-        }
     }
 
     /** 알람 시각에서 [minusMinutes] 를 뺀 시각. 전날로 넘어가도 시각만 보여 준다 ("오전 12:30" - 90 → "오후 11:00"). */

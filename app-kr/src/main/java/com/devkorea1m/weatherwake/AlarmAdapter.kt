@@ -66,7 +66,7 @@ class AlarmAdapter(
             val timeMs = ClockText.at(alarm.hour, alarm.minute)
             b.tvAmPm.text = ClockText.amPm(context, timeMs)
             b.tvTime.text = ClockText.time(timeMs)
-            b.tvLabel.text = labelAndDays(context, label, alarm.repeatDays)
+            b.tvLabel.text = labelAndDays(context, label, alarm)
 
             // 날씨 연동 + 민감도 요약
             b.tvSensitivitySummary.visibility = if (alarm.weatherTrigger) View.VISIBLE else View.GONE
@@ -165,7 +165,7 @@ class AlarmAdapter(
         b.tvLastCheck.text = check?.let { lastCheckText(context, it) }
     }
 
-    /** 켜진 알람은 테두리가 진하고, 꺼진 알람은 바탕이 비치고 글자가 작고 옅다. */
+    /** 켜진 알람은 테두리가 진하고, 꺼진 알람은 테두리가 옅고 글자가 작고 옅다. */
     private fun applyCardStyle(b: ItemAlarmBinding, isEnabled: Boolean, isSelected: Boolean) {
         val context = b.root.context
         fun color(id: Int) = ContextCompat.getColor(context, id)
@@ -212,15 +212,6 @@ class AlarmAdapter(
             override fun areContentsTheSame(a: AlarmEntity, b: AlarmEntity) = a == b
         }
 
-        private fun dayLabels(context: Context) = listOf(
-            context.getString(R.string.day_sun),
-            context.getString(R.string.day_mon),
-            context.getString(R.string.day_tue),
-            context.getString(R.string.day_wed),
-            context.getString(R.string.day_thu),
-            context.getString(R.string.day_fri),
-            context.getString(R.string.day_sat)
-        )
 
         /**
          * 알람 카드용 문구 생성.
@@ -263,7 +254,7 @@ class AlarmAdapter(
         )
 
         /** "출근 · 주중". 이름만 굵게. */
-        private fun labelAndDays(context: Context, label: String, repeatDays: Int): CharSequence =
+        private fun labelAndDays(context: Context, label: String, alarm: AlarmEntity): CharSequence =
             SpannableStringBuilder(label).apply {
                 setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 setSpan(
@@ -271,7 +262,7 @@ class AlarmAdapter(
                     0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                 )
                 append(" · ")
-                append(formatRepeatDays(context, repeatDays))
+                append(RepeatText.onCard(context, alarm))
             }
 
         /** 민감도 레벨 → 짧은 레이블 */
@@ -296,16 +287,5 @@ class AlarmAdapter(
             sensitivityLabel(context, alarm.rainSensitivity), advanceLabel(context, alarm.rainAdvanceMin),
             sensitivityLabel(context, alarm.snowSensitivity), advanceLabel(context, alarm.snowAdvanceMin)
         )
-
-        fun formatRepeatDays(context: Context, mask: Int): String = when {
-            mask == 0 -> context.getString(R.string.label_one_time_alarm)
-            mask == 0b1111111 -> context.getString(R.string.repeat_every_day)
-            mask == 0b0111110 -> context.getString(R.string.repeat_weekdays)  // 월~금 = bit 1~5
-            mask == 0b1000001 -> context.getString(R.string.repeat_weekends)  // 일+토 = bit 0, 6
-            else -> {
-                val labels = dayLabels(context)
-                (0..6).filter { (mask and (1 shl it)) != 0 }.joinToString(" ") { labels[it] }
-            }
-        }
     }
 }

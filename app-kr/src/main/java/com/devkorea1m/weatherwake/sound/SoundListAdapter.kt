@@ -3,7 +3,6 @@ package com.devkorea1m.weatherwake.sound
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
@@ -80,7 +79,6 @@ private class CardPieceDrawable(
     private val density = context.resources.displayMetrics.density
     private val radius = 14 * density
     private val stroke = 1.5f * density
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.card) }
     private val line = PaperLine(context, R.color.line_soft, 1.5f)
 
     override fun draw(canvas: Canvas) {
@@ -92,7 +90,6 @@ private class CardPieceDrawable(
         val bottom = bounds.bottom + if (isLast) -half else 2 * radius
         canvas.save()
         canvas.clipRect(bounds)
-        canvas.drawRoundRect(left, top, right, bottom, radius, radius, fill)
         line.drawRoundRect(canvas, left, top, right, bottom, radius)
         if (!isLast) line.draw(canvas, left, bounds.bottom - half, right, bounds.bottom - half)
         canvas.restore()

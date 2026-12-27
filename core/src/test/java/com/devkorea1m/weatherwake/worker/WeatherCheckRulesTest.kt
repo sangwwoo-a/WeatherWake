@@ -12,7 +12,7 @@ import org.junit.Test
 
 class WeatherCheckRulesTest {
 
-    private val alarm = AlarmEntity(id = 1, hour = 7, minute = 0)   // 비 30분, 눈 60분, 민감도 보통
+    private val alarm = AlarmEntity(id = 1, hour = 7, minute = 0, rainAdvanceMin = 30, snowAdvanceMin = 60)   // 민감도 보통
     private val min = 60_000L
 
     private fun decide(

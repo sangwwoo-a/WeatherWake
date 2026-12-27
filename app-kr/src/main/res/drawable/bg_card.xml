@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 켜진 알람 카드 -->
+<!-- 켜진 알람 카드. 바탕이 비친다 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/card"/>
     <stroke android:width="2dp" android:color="@color/line"/>
     <corners android:radius="18dp"/>
 </shape>

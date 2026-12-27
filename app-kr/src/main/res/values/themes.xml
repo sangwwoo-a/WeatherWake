@@ -210,4 +210,19 @@
     <style name="Widget.WeatherWake.Button.Outlined" parent="Base.WeatherWake.Button.Outlined"/>
     <style name="Widget.WeatherWake.Dropdown" parent="Base.WeatherWake.Dropdown"/>
     <style name="Widget.WeatherWake.Switch" parent="Base.WeatherWake.Switch"/>
+
+    <!-- 하나를 고르는 둥근 단추 (반복, 첫날) -->
+    <style name="Widget.WeatherWake.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="android:foreground">@drawable/fg_chip</item>
+        <item name="android:textColor">@color/chip_day_text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipBackgroundColor">@color/chip_no_repeat_bg</item>
+        <item name="chipCornerRadius">21dp</item>
+        <item name="chipEndPadding">12dp</item>
+        <item name="chipMinHeight">42dp</item>
+        <item name="chipStartPadding">12dp</item>
+        <item name="chipStrokeColor">@color/chip_no_repeat_stroke</item>
+        <item name="chipStrokeWidth">1.5dp</item>
+    </style>
 </resources>

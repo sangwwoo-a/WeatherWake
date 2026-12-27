@@ -4,17 +4,15 @@ import android.content.Context
 import com.devkorea1m.weatherwake.core.R
 
 object AlarmConstants {
-    /** 비트마스크: 일~토 모두 체크 = 매일 반복 */
-    const val REPEAT_EVERY_DAY = 0b1111111
 
     /** 알람 울리기 몇 분 전에 날씨를 체크할지 */
     const val WEATHER_CHECK_BEFORE_MIN = 90L
 
     /** 기본 앞당김 분: 비 */
-    const val DEFAULT_RAIN_ADVANCE_MIN = 30
+    const val DEFAULT_RAIN_ADVANCE_MIN = 15
 
     /** 기본 앞당김 분: 눈 */
-    const val DEFAULT_SNOW_ADVANCE_MIN = 60
+    const val DEFAULT_SNOW_ADVANCE_MIN = 30
 
     /** 앞당김 선택지 (분) */
     val ADVANCE_OPTIONS = listOf(0, 15, 30, 45, 60)
