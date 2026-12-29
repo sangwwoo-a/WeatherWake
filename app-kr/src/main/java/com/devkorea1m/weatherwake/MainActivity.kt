@@ -18,6 +18,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
@@ -117,6 +118,7 @@ class MainActivity : PaperActivity() {
             insets
         }
 
+        onBackPressedDispatcher.addCallback(this, leaveSelection)
         setSupportActionBar(b.toolbar)
         b.toolbar.overflowIcon = ContextCompat.getDrawable(this, R.drawable.ic_more)
 
@@ -214,13 +216,9 @@ class MainActivity : PaperActivity() {
     }
 
     // ─── 뒤로가기: 선택 모드 해제 ────────────────────────
-    override fun onBackPressed() {
-        if (adapter.isSelectionMode) {
-            adapter.clearSelection()
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
-        }
+    // 선택 모드일 때만 켠다. 안드로이드 16부터 onBackPressed() 는 불리지 않는다.
+    private val leaveSelection = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = adapter.clearSelection()
     }
 
     // ─── 툴바 오버플로 메뉴 (개인정보처리방침 / 이용약관) ────
@@ -259,6 +257,7 @@ class MainActivity : PaperActivity() {
 
     // ─── 선택 모드 UI 업데이트 ───────────────────────────
     private fun updateSelectionBar(isActive: Boolean, count: Int) {
+        leaveSelection.isEnabled = isActive
         if (isActive) {
             b.selectionBar.visibility = android.view.View.VISIBLE
             b.fabAdd.isVisible = false

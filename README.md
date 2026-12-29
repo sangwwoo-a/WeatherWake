@@ -78,7 +78,7 @@ kma.service.key=YOUR_DATA_GO_KR_SERVICE_KEY
 
 ## 스택
 
-Kotlin 2.0 · AGP 8.9.1 · Gradle 8.14 · Android Views + ViewBinding (Compose 미사용) · Room · WorkManager · Retrofit / OkHttp / Gson · Play Services Location · Coroutines
+Kotlin 2.2 · AGP 9.1.1 · Gradle 9.3.1 · Android Views + ViewBinding (Compose 미사용) · Room · WorkManager · Retrofit / OkHttp / Gson · Play Services Location · Coroutines
 
 ## 변경 이력
 

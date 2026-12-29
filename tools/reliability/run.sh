@@ -8,7 +8,7 @@
 # 실행
 #   APK=빌드한.apk bash tools/reliability/run.sh            전부 (약 40분)
 #   APK=빌드한.apk bash tools/reliability/run.sh s2 t8      고른 것만
-#   t24 는 OLD=이전버전.apk 도 있어야 한다.
+#   t24 는 OLD=이전버전.apk 도 있어야 한다. 그 파일도 weather.override=RAIN 으로 만든다(아니면 앞당김이 없어 실패로 나온다).
 # s 로 시작하는 것은 나온 값 옆의 "맞는 답" 과 비교해서 읽고, t 는 통과/실패를 적는다.
 export MSYS_NO_PATHCONV=1
 # -e: 에뮬레이터에만 보낸다. 시험 도중 휴대폰을 꽂아도 PIN, 시계, 재부팅 명령이 휴대폰에 가지 않는다.

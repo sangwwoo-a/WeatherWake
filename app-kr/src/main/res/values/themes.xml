@@ -31,10 +31,12 @@
         <item name="colorOutline">@color/line_soft</item>
         <item name="colorOutlineVariant">@color/line_soft</item>
 
-        <!-- Status bar & nav bar
-             Android 15(API 35)부터 android:statusBarColor / navigationBarColor /
-             windowLightStatusBar는 deprecated. 테마에서 지정하지 않고
-             PaperScreen.kt 의 enablePaperEdgeToEdge() 가 아이콘 색을 맞춘다. -->
+        <!-- 시스템 바를 투명하게 하고 카메라 구멍 옆까지 쓴다. 안드로이드 15부터는 시스템이 스스로 하고
+             색 지정은 무시된다. 아이콘 색은 PaperScreen.kt 의 enablePaperEdgeToEdge() 가 맞춘다. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">@integer/cutout_mode</item>
 
         <!-- 누를 때 번지는 색 -->
         <item name="colorControlHighlight">@color/press</item>

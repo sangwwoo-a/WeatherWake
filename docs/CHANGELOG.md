@@ -14,6 +14,13 @@
 - **새 알람의 처음 값** — 편집 화면에 옛 숫자(30, 60)가 남아 비 15분·눈 30분이 쓰이지 않았다.
 - **나라 판별** — 앱 안의 국경 자료로 가린다. 국경 근처에서는 두 나라 기관을 함께 조회한다. 기상청의 빈 자료(±900 이상)를 맑음으로 보지 않는다.
 
+- **안드로이드 16에서 "뒤로"가 선택 모드를 풀지 않던 문제** — `onBackPressed()` 대신 `OnBackPressedDispatcher` 를 쓴다.
+
+### ♻ Changed
+
+- **Play Console 권장 조치** — 안드로이드 15에서 지원 중단된 `setStatusBarColor`, `setNavigationBarColor`, `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` 가 앱 파일에 남지 않는다. `enableEdgeToEdge()` 대신 시스템 바와 카메라 구멍 처리를 테마에 적었다.
+- **빌드 도구** — AGP 9.1.1, Gradle 9.3.1, 내장 코틀린, Room 2.8.4. 최적화된 리소스 축소가 켜진다.
+
 ### ✨ Added
 
 - `tools/reliability/run.sh` — 에뮬레이터에서 알람 신뢰성 시나리오를 돌린다.

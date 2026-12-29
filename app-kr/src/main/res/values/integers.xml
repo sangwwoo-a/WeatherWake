@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- windowLayoutInDisplayCutoutMode: 1 = shortEdges, 3 = always (안드로이드 11부터) -->
+    <integer name="cutout_mode">1</integer>
+</resources>
