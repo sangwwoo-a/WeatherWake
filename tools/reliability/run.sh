@@ -11,7 +11,8 @@
 #   t24 는 OLD=이전버전.apk 도 있어야 한다.
 # s 로 시작하는 것은 나온 값 옆의 "맞는 답" 과 비교해서 읽고, t 는 통과/실패를 적는다.
 export MSYS_NO_PATHCONV=1
-A=${ADB:-$HOME/AppData/Local/Android/Sdk/platform-tools/adb.exe}
+# -e: 에뮬레이터에만 보낸다. 시험 도중 휴대폰을 꽂아도 PIN, 시계, 재부팅 명령이 휴대폰에 가지 않는다.
+A="${ADB:-$HOME/AppData/Local/Android/Sdk/platform-tools/adb.exe} -e"
 P=${P:-com.devkorea1m.weatherwake.deftest}; C=com.devkorea1m.weatherwake
 S=${OUT:-${TMPDIR:-/tmp}}   # 화면 사진을 두는 곳
 
