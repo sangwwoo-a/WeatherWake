@@ -13,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import com.devkorea1m.weatherwake.databinding.ActivityAlarmRingBinding
 import com.devkorea1m.weatherwake.util.AlarmScheduler
+import com.devkorea1m.weatherwake.util.ArmedAlarms
 import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 
 /**
@@ -40,7 +41,8 @@ class AlarmRingActivity : PaperActivity() {
     /** AlarmService가 완전히 종료됐을 때 받아서 화면을 닫는 수신기 */
     private val finishReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (isDismissing) {
+            // 재부팅 뒤 비밀번호를 풀기 전에는 첫 화면을 열 수 없다.
+            if (isDismissing && ArmedAlarms.isUnlocked(this@AlarmRingActivity)) {
                 // 알람 끄기 → 앱 첫 화면(MainActivity)으로 이동
                 startActivity(
                     Intent(this@AlarmRingActivity, MainActivity::class.java).apply {

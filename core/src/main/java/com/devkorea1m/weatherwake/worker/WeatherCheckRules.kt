@@ -2,6 +2,7 @@ package com.devkorea1m.weatherwake.worker
 
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.data.model.WeatherConditionType
+import com.devkorea1m.weatherwake.domain.WeatherSnapshot
 import com.devkorea1m.weatherwake.util.AlarmConstants
 
 /** 날씨 확인 한 번의 결론. 이름이 그대로 저장되므로 바꾸면 이전 기록을 못 읽는다. */
@@ -108,6 +109,27 @@ object WeatherCheckRules {
             diffMin <= advance  -> CheckOutcome.TOO_LATE
             else                -> CheckOutcome.ADVANCED
         }
+    }
+
+    /**
+     * 여러 기관의 답을 하나씩 보고, 한 곳이라도 앞당길 비·눈이면 앞당긴다.
+     *
+     * 합친 값 하나로만 정하면 놓친다. 예) 한 곳은 약한 비, 다른 곳은 큰 눈이면 합친 값은
+     * "약한 비" 가 되어 민감도에 못 미친다. 여러 곳이면 가장 많이 앞당기는 쪽을 따른다.
+     *
+     * @return 앞당김의 이유가 된 날씨와 결론
+     */
+    fun decide(
+        weather: WeatherSnapshot,
+        alarm: AlarmEntity,
+        diffMin: Long
+    ): Pair<WeatherConditionType, CheckOutcome> {
+        fun WeatherSnapshot.outcome() = decide(conditionType, rainMmh, snowMmh, alarm, diffMin)
+        return weather.votes
+            .map { it.conditionType to it.outcome() }
+            .filter { (_, outcome) -> outcome == CheckOutcome.ADVANCED }
+            .maxByOrNull { (type, _) -> advanceMinutes(type, alarm) }
+            ?: (weather.conditionType to weather.outcome())
     }
 
     /**

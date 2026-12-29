@@ -32,4 +32,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.gson)
     implementation(libs.coroutines.android)
+
+    // 단위 테스트
+    testImplementation("junit:junit:4.13.2")
 }

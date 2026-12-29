@@ -21,28 +21,27 @@ object DebugMenu {
         }
     }
 
-    // PR #25 에서 다룬 회귀 케이스: KR 경계(큐슈), US 경계(캐나다·멕시코), 정상 케이스, 기타(홍콩)
+    // 이름 옆은 함께 물어볼 기관 (OWM 은 어디서나 부른다). 목록은 늘리기만 한다.
     private fun showCoordInjector(activity: Activity, onLocationChanged: () -> Unit) {
         val presets = listOf<Triple<String, Double, Double>>(
-            // 정상 케이스 — 기존 동작 회귀 확인용
-            Triple("🇰🇷 Seoul (KR 본토)",         37.5665, 126.9780),
-            Triple("🇰🇷 Dokdo (독도·울릉박스)",   37.2414, 131.8669),
-            Triple("🇺🇸 San Francisco (US)",     37.7749, -122.4194),
-            Triple("🇺🇸 Juneau (AK 판핸들)",     58.3019, -134.4197),
-
-            // PR #25 수정 대상 — OTHER 로 분류돼야 함
-            Triple("🇯🇵 Oita (큐슈 — OTHER)",    33.2382, 131.6126),
-            Triple("🇯🇵 Fukuoka (큐슈 — OTHER)", 33.5904, 130.4017),
-            Triple("🇨🇦 Vancouver (US→OTHER)",   49.2827, -123.1207),
-            Triple("🇨🇦 Whitehorse (AK→OTHER)",  60.7212, -135.0568),
-            Triple("🇲🇽 Monterrey (US→OTHER)",   25.6866, -100.3161),
-
-            // bbox 한계 — 여전히 US/KR 안에 남지만 NWS 404 + OWM 폴백으로 커버
-            Triple("🇨🇦 Toronto (bbox 한계)",    43.6532, -79.3832),
-            Triple("🇲🇽 Tijuana (bbox 한계)",    32.5149, -117.0382),
-
-            // OTHER 단독 경로 — OWM 전용
-            Triple("🇭🇰 Hong Kong (OTHER)",      22.3193, 114.1694),
+            Triple("Seoul → KMA", 37.5665, 126.978),
+            Triple("Dokdo → KMA", 37.2414, 131.8669),
+            Triple("Haeundae sea → KMA (실황 -999)", 35.05, 129.25),
+            Triple("Baengnyeong → KMA (OWM 지명은 북한)", 37.9667, 124.7167),
+            Triple("Tsushima → OWM", 34.2, 129.2875),
+            Triple("Fukuoka → OWM", 33.5904, 130.4017),
+            Triple("Oita → OWM", 33.2382, 131.6126),
+            Triple("San Francisco → NWS", 37.7749, -122.4194),
+            Triple("Juneau → NWS", 58.3019, -134.4197),
+            Triple("Detroit → NWS", 42.3314, -83.0458),
+            Triple("Windsor → NWS", 42.3149, -83.0364),
+            Triple("Niagara Falls ON → NWS", 43.0896, -79.0849),
+            Triple("Vancouver", 49.2827, -123.1207),
+            Triple("Toronto", 43.6532, -79.3832),
+            Triple("Whitehorse", 60.7212, -135.0568),
+            Triple("Monterrey → OWM", 25.6866, -100.3161),
+            Triple("Tijuana → OWM + NWS", 32.5149, -117.0382),
+            Triple("Hong Kong → OWM", 22.3193, 114.1694),
         )
 
         MaterialAlertDialogBuilder(activity)

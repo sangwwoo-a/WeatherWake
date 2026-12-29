@@ -42,13 +42,13 @@ interface KmaApiService {
      *
      * 응답 items 각각에 fcstDate/fcstTime/category/fcstValue 필드가 있어
      * 카테고리(PTY/RN1/T1H/SKY 등) × 예보시각 매트릭스를 돌려준다.
-     * numOfRows 를 넉넉히 잡아 한 번에 전부 수신.
+     * numOfRows 를 넉넉히 잡아 한 번에 전부 수신. 2026-06-23 부터 POP 이 늘어 66줄이 온다.
      */
     @GET("getUltraSrtFcst")
     suspend fun getUltraShortForecast(
         @Query("serviceKey") serviceKey: String,
         @Query("pageNo")     pageNo: Int = 1,
-        @Query("numOfRows")  numOfRows: Int = 60,   // 6시간 × 10 카테고리 여유
+        @Query("numOfRows")  numOfRows: Int = 200,  // 6시간 × 11 카테고리 = 66. 항목이 더 늘어도 잘리지 않게
         @Query("dataType")   dataType: String = "JSON",
         @Query("base_date")  baseDate: String,
         @Query("base_time")  baseTime: String,

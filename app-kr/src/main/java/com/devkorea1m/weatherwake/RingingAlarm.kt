@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
  * 지금 울리고 있는 알람. [AlarmService] 가 울리기 시작할 때 넣고 멈출 때 비운다.
  *
  * 끄기 버튼은 알람 알림과, 그 알림이 띄우는 [AlarmRingActivity] 에 있다. 알림을 거부하면 둘 다
- * 뜨지 않아 소리를 멈출 방법이 없었다. 그럴 때는 앱을 열면 바로 알람 화면을 보여 준다.
+ * 뜨지 않아 소리를 멈출 방법이 없었다. 울리는 중에 알림을 밀어 지워도 마찬가지다. 그럴 때는 앱을 열면 바로 알람 화면을 보여 준다.
  * 서비스와 화면이 같은 프로세스라 메모리에만 둔다. 프로세스가 죽으면 소리도 함께 멈춘다.
  */
 data class RingingAlarm(
@@ -51,6 +51,11 @@ data class RingingAlarm(
                     .getNotificationChannel(WeatherWakeApp.CHANNEL_ALARM)
                     ?.importance != NotificationManager.IMPORTANCE_NONE
 
+        /** 알람 알림이 지금 떠 있는지. 안드로이드 14 부터는 울리는 중에도 밀어서 지울 수 있다. */
+        fun notificationShown(context: Context): Boolean = notificationVisible(context) &&
+            context.getSystemService(NotificationManager::class.java)
+                .activeNotifications.any { it.id == AlarmService.NOTIFICATION_ID }
+
         /**
          * 앱 화면이 보일 때 알람 화면을 대신 열어야 하는지.
          * 알림이 보이면 시스템이 알람 화면을 띄우므로, 두 번 뜨지 않게 열지 않는다.
@@ -60,14 +65,14 @@ data class RingingAlarm(
     }
 }
 
-/** 알림이 꺼진 채 알람이 울리는 동안 앱의 어느 화면이든 보이면 알람 화면을 연다. */
+/** 알림이 없는 채 알람이 울리는 동안 앱의 어느 화면이든 보이면 알람 화면을 연다. */
 class RingScreenOpener : Application.ActivityLifecycleCallbacks {
 
     override fun onActivityResumed(activity: Activity) {
         val ringing = RingingAlarm.current ?: return
         if (!RingingAlarm.shouldOpenScreen(
                 ringing = true,
-                notificationVisible = RingingAlarm.notificationVisible(activity),
+                notificationVisible = RingingAlarm.notificationShown(activity),
                 onRingScreen = activity is AlarmRingActivity
             )
         ) return

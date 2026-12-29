@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
+import com.devkorea1m.weatherwake.util.ArmedAlarms
 
 /**
  * 사용자가 고르는 화면 색상.
@@ -63,7 +64,9 @@ enum class PaperStyle(private val nightMode: Int, private val uiType: Int) {
         private const val KEY = "style"
         private fun prefs(context: Context) = context.getSharedPreferences("paper_style", Context.MODE_PRIVATE)
 
-        fun saved(context: Context): PaperStyle = fromName(prefs(context).getString(KEY, null))
+        /** 재부팅 뒤 비밀번호를 풀기 전에는 저장소를 열 수 없어 기본 색상을 쓴다. */
+        fun saved(context: Context): PaperStyle =
+            if (ArmedAlarms.isUnlocked(context)) fromName(prefs(context).getString(KEY, null)) else COLOR
 
         /** 저장한 적이 없거나 모르는 값이면 기본 색상 */
         fun fromName(name: String?): PaperStyle = entries.firstOrNull { it.name == name } ?: COLOR

@@ -1,0 +1,10 @@
+// 시험용: 원래 앱과 나란히 깔리도록 이름만 다르게 하고, 릴리스도 디버그 키로 서명한다.
+gradle.beforeProject { p ->
+  if (p.path == ':app-kr') p.plugins.withId('com.android.application') {
+    p.extensions.getByName('androidComponents').finalizeDsl { ext ->
+      ext.buildTypes.getByName('debug').applicationIdSuffix = '.deftest'
+      ext.buildTypes.getByName('release').applicationIdSuffix = '.defrel'
+      ext.buildTypes.getByName('release').signingConfig = ext.signingConfigs.getByName('debug')
+    }
+  }
+}

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.work.await
 import com.devkorea1m.weatherwake.data.db.AppDatabase
+import com.devkorea1m.weatherwake.util.ArmedAlarms
 import com.devkorea1m.weatherwake.util.DateTimeUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ class WeatherCheckReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 AppDatabase.getInstance(appContext).alarmDao().getActiveWeatherAlarms()
                     .filter { alarm ->
-                        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm, fromMs = now)
+                        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm, fromMs = ArmedAlarms.searchFromMs(appContext, alarm.id, now))
                         val checked = WeatherCheckLog.get(appContext, alarm.id)?.alarmMs == alarmMs
                         WeatherCheckRules.isDue(now, alarmMs, checked)
                     }

@@ -701,7 +701,7 @@ class LocationSettingActivity : PaperActivity() {
                 when (val result = com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
                     .weatherProvider.getCurrentWeather(lat = latLon.lat, lon = latLon.lon)) {
                     is AppResult.Success ->
-                        showPlace(result.data.cityName)
+                        showPlace(result.data.cityName.ifBlank { latLon.label })
                     else ->
                         showPlace(latLon.label)
                 }
