@@ -34,6 +34,12 @@ import com.devkorea1m.weatherwake.data.repository.AppResult
 interface WeatherProvider {
 
     /**
+     * 이 좌표에서 물어볼 기관. 네트워크를 쓰지 않는다. 안내 문구에만 쓴다.
+     * 실제로 답한 곳은 [WeatherSnapshot.sources] 로 본다.
+     */
+    fun sourcesFor(lat: Double, lon: Double): Set<WeatherSource>
+
+    /**
      * 현재 실황 (nowcast). 지금 이 순간의 관측값.
      *
      * @return AppResult.Success — 정상

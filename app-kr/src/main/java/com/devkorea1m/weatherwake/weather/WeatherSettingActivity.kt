@@ -1,5 +1,6 @@
 package com.devkorea1m.weatherwake.weather
 
+import com.devkorea1m.weatherwake.WeatherSourceText
 import com.devkorea1m.weatherwake.PaperActivity
 import android.content.Intent
 import android.os.Bundle
@@ -19,11 +20,9 @@ import com.devkorea1m.weatherwake.FontSpan
 import com.devkorea1m.weatherwake.R
 import com.devkorea1m.weatherwake.drawTitleWithPencil
 import com.devkorea1m.weatherwake.databinding.ActivityWeatherSettingBinding
-import com.devkorea1m.weatherwake.domain.Region
 import com.devkorea1m.weatherwake.enablePaperEdgeToEdge
 import com.devkorea1m.weatherwake.padForSystemBars
 import com.devkorea1m.weatherwake.util.AlarmConstants
-import com.devkorea1m.weatherwake.util.currentRegion
 
 /** 앞당길 시간과 민감도를 고르는 화면. 비([WeatherRainActivity])와 눈([WeatherSnowActivity])이 함께 쓴다. */
 abstract class WeatherSettingActivity : PaperActivity() {
@@ -86,11 +85,10 @@ abstract class WeatherSettingActivity : PaperActivity() {
         selectLevel(selectedSensitivity)
 
         // 날씨를 어디서 가져오는지는 지역마다 다르다.
-        b.tvWeatherInfo.setText(when (currentRegion(this)) {
-            Region.KR    -> R.string.label_weather_info_kr
-            Region.US    -> R.string.label_weather_info_us
-            Region.OTHER -> R.string.label_weather_info_global
-        })
+        b.tvWeatherInfo.text = WeatherSourceText.sentence(
+            this, WeatherSourceText.planned(this),
+            many = R.string.label_weather_info, single = R.string.label_weather_info_single
+        )
 
         b.btnBack.setOnClickListener { finish() }
         b.btnNext.setText(nextText)

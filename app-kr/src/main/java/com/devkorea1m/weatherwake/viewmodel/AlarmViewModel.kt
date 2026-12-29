@@ -26,14 +26,10 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateAlarm(alarm: AlarmEntity) = viewModelScope.launch {
         dao.update(alarm)
-        // 기존 날씨 체크 작업 취소 후 AlarmScheduler.schedule 로 재등록.
+        // 걸어 둔 알람, "5분 더", 날씨 체크, 울린 기록을 모두 지우고 새 내용으로 다시 건다.
         // schedule 이 weatherTrigger 판단해 Worker 재예약까지 처리하므로 별도 호출 불필요.
-        WeatherCheckWorker.cancelFor(getApplication(), alarm.id)
-        if (alarm.isEnabled) {
-            AlarmScheduler.schedule(getApplication(), alarm)
-        } else {
-            AlarmScheduler.cancel(getApplication(), alarm.id)
-        }
+        AlarmScheduler.cancel(getApplication(), alarm.id)
+        if (alarm.isEnabled) AlarmScheduler.schedule(getApplication(), alarm)
     }
 
     fun deleteAlarm(alarm: AlarmEntity) = viewModelScope.launch {
@@ -43,8 +39,8 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteAlarmsByIds(ids: Set<Int>) = viewModelScope.launch {
-        ids.forEach { id -> AlarmScheduler.cancel(getApplication(), id) }
         dao.deleteByIds(ids.toList())
+        ids.forEach { id -> AlarmScheduler.cancel(getApplication(), id) }
     }
 
     fun toggleEnabled(alarm: AlarmEntity) = viewModelScope.launch {
@@ -52,13 +48,8 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
         // "이미 앞당겨짐" 으로 보고 앞당기지 않는다.
         val updated = alarm.copy(isEnabled = !alarm.isEnabled, isMoved = false, movedReason = "")
         dao.update(updated)
-        if (updated.isEnabled) {
-            // AlarmScheduler.schedule 이 내부에서 weatherTrigger 기반 Worker 재예약 처리
-            AlarmScheduler.schedule(getApplication(), updated)
-        } else {
-            // AlarmScheduler.cancel 이 내부에서 WeatherCheckWorker.cancelFor 처리
-            AlarmScheduler.cancel(getApplication(), updated.id)
-        }
+        AlarmScheduler.cancel(getApplication(), updated.id)
+        if (updated.isEnabled) AlarmScheduler.schedule(getApplication(), updated)
     }
 
     fun toggleWeather(alarm: AlarmEntity) = viewModelScope.launch {

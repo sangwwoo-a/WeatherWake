@@ -4,31 +4,33 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import com.devkorea1m.weatherwake.data.kma.KmaWeatherProvider
 import com.devkorea1m.weatherwake.data.nws.NwsWeatherProvider
 import com.devkorea1m.weatherwake.data.repository.WeatherRepository
 import com.devkorea1m.weatherwake.domain.RegionalWeatherProvider
 import com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
+import com.devkorea1m.weatherwake.util.ArmedAlarms
 import com.devkorea1m.weatherwake.worker.WeatherCheckNotifier
 
 class WeatherWakeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        PaperStyle.saved(this).apply()
+        applyPaperStyle()
         // :core 의 AlarmScheduler / WeatherCheckWorker 가 app-kr 의 구체 타입과
         // 날씨 제공자를 찾을 수 있도록 Runtime 에 등록. WorkManager 가 첫 Worker 를
         // 인스턴스화하기 전에 반드시 완료돼야 하므로 onCreate 최상단에 배치.
-        // WeatherProvider 조합 — 좌표에 따라 적합한 지역 특화 공급자로 자동 라우팅.
-        //   KR  → CrossValidating(KMA, OWM)   (안전우선 threshold 0.3)
-        //   US  → CrossValidating(NWS, OWM)
-        //   그 외 → OWM 단독
-        // 여행·출장 시나리오에서 앱 재시작 없이 다음 날씨 조회부터 자동 전환됨.
-        // NWS 는 API 키 대신 식별 가능한 User-Agent 를 필수로 요구 — 브랜드 도메인을 연락처로 삽입.
+        // 좌표 둘레의 나라 기관 + OpenWeatherMap 을 함께 본다. 나라를 늘리려면 여기에 한 줄을 더한다.
         val provider = RegionalWeatherProvider(
-            kmaProvider = KmaWeatherProvider(BuildConfig.KMA_SERVICE_KEY),
-            nwsProvider = NwsWeatherProvider(NWS_USER_AGENT),
-            owmProvider = WeatherRepository(BuildConfig.OWM_API_KEY)
+            national = mapOf(
+                "KR" to KmaWeatherProvider(BuildConfig.KMA_SERVICE_KEY),
+                "US" to NwsWeatherProvider(NWS_USER_AGENT),
+            ),
+            global = WeatherRepository(BuildConfig.OWM_API_KEY)
         )
         WeatherWakeRuntime.configure(
             alarmReceiverClass = AlarmReceiver::class.java,
@@ -38,6 +40,18 @@ class WeatherWakeApp : Application() {
         )
         createNotificationChannels()
         registerActivityLifecycleCallbacks(RingScreenOpener())
+    }
+
+    /** 재부팅 뒤 비밀번호를 풀기 전에는 고른 색상을 읽을 수 없다. 풀리는 대로 맞춘다. */
+    private fun applyPaperStyle() {
+        PaperStyle.saved(this).apply()
+        if (ArmedAlarms.isUnlocked(this)) return
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                PaperStyle.saved(context).apply()
+                context.unregisterReceiver(this)
+            }
+        }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
     }
 
     private fun createNotificationChannels() {

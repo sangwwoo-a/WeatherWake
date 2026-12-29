@@ -10,18 +10,24 @@ import com.devkorea1m.weatherwake.data.model.WeatherConditionType
  * 민감도 임계값만으로 트리거 여부를 판단해야 한다 (API가 1h 필드를
  * 생략하는 이슬비/가벼운 눈 상황).
  *
- * [sources] 는 이 스냅샷을 **실제로 구성한** 공급자 집합. UI 의 attribution
- * 은 반드시 이 필드를 읽어 결정해야 하며, Region 기반 라우팅 가정에
- * 의존해선 안 된다 (Region 은 "시도할 공급자" 이고 여기 값은 "성공한 공급자" —
- * 둘이 다를 수 있음). 예: Monterrey(US 박스 안)에서 NWS 가 404 → OWM 폴백
- * 시 sources = {OWM} 이 되어야 attribution 이 "OpenWeatherMap 제공" 으로 표시.
+ * [tempCelsius] 가 null 이면 기온 자료가 없는 것이다. 0 으로 채우지 않는다.
+ *
+ * [cityCountry] 는 공급자가 [cityName] 과 함께 알려 준 나라 코드. 지명을 쓸지 가리는 데만
+ * 쓰고 화면에는 보이지 않는다.
+ *
+ * [sources] 는 이 스냅샷을 **실제로 구성한** 공급자 집합. 화면의 출처는 반드시 이 값으로
+ * 적는다. NWS 가 실패해 OWM 값만 썼다면 {OWM} 이다.
+ *
+ * [votes] 는 여러 공급자를 합친 결과일 때 합치기 전의 답들. 하나뿐이면 비어 있다.
  */
 data class WeatherSnapshot(
     val conditionType: WeatherConditionType,
     val description: String,
-    val tempCelsius: Double,
+    val tempCelsius: Double?,
     val cityName: String,
     val rainMmh: Float? = null,
     val snowMmh: Float? = null,
-    val sources: Set<WeatherSource> = emptySet()
+    val sources: Set<WeatherSource> = emptySet(),
+    val cityCountry: String? = null,
+    val votes: List<WeatherSnapshot> = emptyList()
 )

@@ -14,8 +14,10 @@ import com.devkorea1m.weatherwake.domain.WeatherSnapshot
 import com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
 import com.devkorea1m.weatherwake.util.AlarmConstants
 import com.devkorea1m.weatherwake.util.AlarmScheduler
+import com.devkorea1m.weatherwake.util.ArmedAlarms
 import com.devkorea1m.weatherwake.util.DateTimeUtils
 import com.devkorea1m.weatherwake.util.LocationHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -82,7 +84,8 @@ class WeatherCheckWorker(
 
         // 반복 요일을 반영한 "다음 실제 알람" 시각. (이전에는 요일을 무시해서 평일 알람의
         // 체크가 토요일에 돌고, 맑으면 다음 체크가 안 잡혀 월요일 날씨를 아예 안 봤다.)
-        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm)
+        val fromMs = ArmedAlarms.searchFromMs(context, alarm.id)
+        val alarmMs = DateTimeUtils.nextAlarmTimeMs(alarm, fromMs = fromMs)
         val now = System.currentTimeMillis()
         Log.i(TAG, "  alarmMs=$alarmMs  now=$now  diff=${(alarmMs - now) / 60000}min")
         if (alarmMs <= now) {
@@ -94,7 +97,7 @@ class WeatherCheckWorker(
         val earlyLimitMs = TimeUnit.MINUTES.toMillis(AlarmConstants.WEATHER_CHECK_BEFORE_MIN + 30)
         if (alarmMs - now > earlyLimitMs) {
             Log.w(TAG, "◂ EXIT success: too early for next alarm, rescheduling check")
-            scheduleFor(context, alarm)
+            scheduleFor(context, alarm, fromMs)
             return Result.success()
         }
 
@@ -117,7 +120,15 @@ class WeatherCheckWorker(
             // v1.3 부터: 실황 대신 "알람 시각(alarmMs) 의 단기 예보" 조회.
             // 90 분 후 사용자가 실제로 깨어나는 시점의 예보를 기준으로 앞당김 판단.
             Log.i(TAG, "  → calling provider.getForecastAt(alarmMs=$alarmMs)")
-            when (val r = provider.getForecastAt(latLon.lat, latLon.lon, alarmMs)) {
+            // 예상 못 한 응답으로 예외가 나도 "실패" 로 보고 다시 시도한다.
+            val answer = try {
+                provider.getForecastAt(latLon.lat, latLon.lon, alarmMs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppResult.Error(e, e.message.orEmpty())
+            }
+            when (val r = answer) {
                 is AppResult.Success      -> {
                     Log.i(TAG, "  forecast SUCCESS: type=${r.data.conditionType} " +
                             "desc='${r.data.description}' rainMmh=${r.data.rainMmh} snowMmh=${r.data.snowMmh}")
@@ -136,20 +147,17 @@ class WeatherCheckWorker(
 
         val diffMin = (alarmMs - System.currentTimeMillis()) / 60_000
 
-        // 실측 강수량 (mm/h). 제공자가 1h 필드를 생략하면 null (이슬비 3xx 등)
-        val rainMmh = weather.rainMmh
-        val snowMmh = weather.snowMmh
-
-        Log.i(TAG, "  condition=${weather.conditionType} diffMin=$diffMin rainMmh=$rainMmh snowMmh=$snowMmh " +
+        Log.i(TAG, "  condition=${weather.conditionType} votes=${weather.votes.map { it.sources to it.conditionType }} " +
+                "diffMin=$diffMin rainMmh=${weather.rainMmh} snowMmh=${weather.snowMmh} " +
                 "rainAdv=${alarm.rainAdvanceMin} snowAdv=${alarm.snowAdvanceMin} " +
                 "rainSens=${alarm.rainSensitivity} snowSens=${alarm.snowSensitivity}")
 
-        val outcome = WeatherCheckRules.decide(weather.conditionType, rainMmh, snowMmh, alarm, diffMin)
+        val (type, outcome) = WeatherCheckRules.decide(weather, alarm, diffMin)
         Log.i(TAG, "  outcome=$outcome isMoved=${alarm.isMoved}")
 
         // 같은 이름의 작업이 REPLACE 로 이 작업을 취소해도, DB 의 앞당김 상태와 실제 알람이
         // 어긋난 채로 끝나지 않도록 한 덩어리로 마친다.
-        withContext(NonCancellable) { applyOutcome(alarm, alarmMs, weather.conditionType, outcome) }
+        withContext(NonCancellable) { applyOutcome(alarm, alarmMs, type, outcome) }
 
         Log.i(TAG, "◂ EXIT success: normal completion")
         return Result.success()

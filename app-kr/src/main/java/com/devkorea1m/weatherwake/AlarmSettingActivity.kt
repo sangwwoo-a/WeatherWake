@@ -13,10 +13,8 @@ import androidx.core.view.isVisible
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.databinding.ActivityAlarmSettingBinding
 import com.devkorea1m.weatherwake.databinding.DialogWeatherNoticeBinding
-import com.devkorea1m.weatherwake.domain.Region
 import com.devkorea1m.weatherwake.sound.SoundPickerActivity
 import com.devkorea1m.weatherwake.util.DateTimeUtils
-import com.devkorea1m.weatherwake.util.currentRegion
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
 import com.devkorea1m.weatherwake.weather.WeatherRainActivity
 import java.time.LocalDate
@@ -30,6 +28,10 @@ class AlarmSettingActivity : PaperActivity() {
         const val EXTRA_SAVED_WEATHER_LINKED = "saved_weather_linked"
 
         private const val STATE_REPEAT_ANCHOR = "repeat_anchor"
+        private const val STATE_TIME = "time"
+        private const val STATE_WEATHER = "weather"
+        private const val STATE_SOUND = "sound"
+        private const val STATE_POPULATED = "populated"
     }
 
     private lateinit var b: ActivityAlarmSettingBinding
@@ -42,10 +44,10 @@ class AlarmSettingActivity : PaperActivity() {
             if (result.resultCode == RESULT_OK) {
                 val soundUri        = result.data?.getStringExtra(SoundPickerActivity.EXTRA_SOUND_URI)       ?: ""
                 val soundName       = result.data?.getStringExtra(SoundPickerActivity.EXTRA_SOUND_NAME)      ?: getString(R.string.label_default_alarm_label)
-                val rainAdvance     = result.data?.getIntExtra(WeatherRainActivity.EXTRA_RAIN_ADVANCE,     30) ?: 30
-                val snowAdvance     = result.data?.getIntExtra(WeatherRainActivity.EXTRA_SNOW_ADVANCE,     60) ?: 60
-                val rainSensitivity = result.data?.getIntExtra(WeatherRainActivity.EXTRA_RAIN_SENSITIVITY, 2)  ?: 2
-                val snowSensitivity = result.data?.getIntExtra(WeatherRainActivity.EXTRA_SNOW_SENSITIVITY, 2)  ?: 2
+                val rainAdvance     = result.data?.getIntExtra(WeatherRainActivity.EXTRA_RAIN_ADVANCE, draft.rainAdvanceMin) ?: draft.rainAdvanceMin
+                val snowAdvance     = result.data?.getIntExtra(WeatherRainActivity.EXTRA_SNOW_ADVANCE, draft.snowAdvanceMin) ?: draft.snowAdvanceMin
+                val rainSensitivity = result.data?.getIntExtra(WeatherRainActivity.EXTRA_RAIN_SENSITIVITY, draft.rainSensitivity) ?: draft.rainSensitivity
+                val snowSensitivity = result.data?.getIntExtra(WeatherRainActivity.EXTRA_SNOW_SENSITIVITY, draft.snowSensitivity) ?: draft.snowSensitivity
                 saveAlarm(soundUri, soundName, rainAdvance, snowAdvance, rainSensitivity, snowSensitivity)
             }
         }
@@ -57,18 +59,19 @@ class AlarmSettingActivity : PaperActivity() {
                 val soundUri  = result.data?.getStringExtra(SoundPickerActivity.EXTRA_SOUND_URI)  ?: ""
                 val soundName = result.data?.getStringExtra(SoundPickerActivity.EXTRA_SOUND_NAME) ?: getString(R.string.label_default_alarm_label)
                 saveAlarm(soundUri, soundName,
-                    pendingRainAdvance, pendingSnowAdvance,
-                    pendingRainSensitivity, pendingSnowSensitivity)
+                    draft.rainAdvanceMin, draft.snowAdvanceMin,
+                    draft.rainSensitivity, draft.snowSensitivity)
             }
         }
 
-    // 편집 모드에서 기존 날씨/소리 설정 임시 보관
-    private var pendingSoundUri        = ""
-    private var pendingSoundName       = ""
-    private var pendingRainAdvance     = 30
-    private var pendingSnowAdvance     = 60
-    private var pendingRainSensitivity = 2
-    private var pendingSnowSensitivity = 2
+    /**
+     * 다음 화면들로 넘길 날씨·소리 설정. 새 알람은 [AlarmEntity] 의 처음 값, 고칠 때는 그 알람의 값이다.
+     * 처음 값을 이 화면에 따로 적지 않는다. 예전에 따로 적은 30분·1시간이 남아 바뀐 처음 값을 덮었다.
+     */
+    private var draft = AlarmEntity(hour = 0, minute = 0)
+
+    /** 고칠 알람을 화면에 옮겼는지. 고치는 사이 날씨 확인으로 DB 가 바뀌어도 고르던 내용을 덮지 않는다. */
+    private var populated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enablePaperEdgeToEdge()
@@ -95,7 +98,7 @@ class AlarmSettingActivity : PaperActivity() {
         // 편집 모드: 기존 알람 데이터 불러오기
         if (editAlarmId != -1) {
             viewModel.alarms.observe(this) { alarms ->
-                alarms.find { it.id == editAlarmId }?.let { populate(it) }
+                if (!populated) alarms.find { it.id == editAlarmId }?.let { populate(it) }
             }
         }
 
@@ -114,12 +117,8 @@ class AlarmSettingActivity : PaperActivity() {
         b.btnSave.text = if (alarm.weatherTrigger) getString(R.string.action_weather_setup) else getString(R.string.action_sound_setup)
         showRepeat(alarm)
 
-        pendingSoundUri        = alarm.soundUri
-        pendingSoundName       = alarm.soundName
-        pendingRainAdvance     = alarm.rainAdvanceMin
-        pendingSnowAdvance     = alarm.snowAdvanceMin
-        pendingRainSensitivity = alarm.rainSensitivity
-        pendingSnowSensitivity = alarm.snowSensitivity
+        draft = alarm
+        populated = true
     }
 
     // ─── 반복 ──────────────────────────────────────────────────
@@ -194,10 +193,24 @@ class AlarmSettingActivity : PaperActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         repeatAnchor?.let { outState.putLong(STATE_REPEAT_ANCHOR, it) }
+        // 화면을 돌리거나 다음 화면에 있는 동안 이 화면이 다시 만들어져도 고른 시각과 설정이 남게 한다.
+        outState.putIntArray(STATE_TIME, intArrayOf(b.timePicker.targetHour, b.timePicker.targetMinute))
+        outState.putIntArray(STATE_WEATHER, with(draft) { intArrayOf(rainAdvanceMin, snowAdvanceMin, rainSensitivity, snowSensitivity) })
+        outState.putStringArray(STATE_SOUND, arrayOf(draft.soundUri, draft.soundName))
+        outState.putBoolean(STATE_POPULATED, populated)
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
         super.onRestoreInstanceState(savedInstanceState)
+        populated = savedInstanceState.getBoolean(STATE_POPULATED)
+        savedInstanceState.getIntArray(STATE_TIME)?.let { (hour, minute) ->
+            b.timePicker.hour = hour
+            b.timePicker.minute = minute
+        }
+        val (rain, snow, rainLevel, snowLevel) = savedInstanceState.getIntArray(STATE_WEATHER) ?: return
+        val (uri, name) = savedInstanceState.getStringArray(STATE_SOUND) ?: return
+        draft = draft.copy(rainAdvanceMin = rain, snowAdvanceMin = snow, rainSensitivity = rainLevel,
+            snowSensitivity = snowLevel, soundUri = uri, soundName = name)
         if (savedInstanceState.containsKey(STATE_REPEAT_ANCHOR)) repeatAnchor = savedInstanceState.getLong(STATE_REPEAT_ANCHOR)
         refreshRepeat()
     }
@@ -207,12 +220,12 @@ class AlarmSettingActivity : PaperActivity() {
     private fun goToWeatherRain() {
         weatherRainLauncher.launch(
             Intent(this, WeatherRainActivity::class.java).apply {
-                putExtra(WeatherRainActivity.EXTRA_RAIN_ADVANCE,     pendingRainAdvance)
-                putExtra(WeatherRainActivity.EXTRA_SNOW_ADVANCE,     pendingSnowAdvance)
-                putExtra(WeatherRainActivity.EXTRA_RAIN_SENSITIVITY, pendingRainSensitivity)
-                putExtra(WeatherRainActivity.EXTRA_SNOW_SENSITIVITY, pendingSnowSensitivity)
-                putExtra(SoundPickerActivity.EXTRA_SOUND_URI,        pendingSoundUri)
-                putExtra(SoundPickerActivity.EXTRA_SOUND_NAME,       pendingSoundName)
+                putExtra(WeatherRainActivity.EXTRA_RAIN_ADVANCE,     draft.rainAdvanceMin)
+                putExtra(WeatherRainActivity.EXTRA_SNOW_ADVANCE,     draft.snowAdvanceMin)
+                putExtra(WeatherRainActivity.EXTRA_RAIN_SENSITIVITY, draft.rainSensitivity)
+                putExtra(WeatherRainActivity.EXTRA_SNOW_SENSITIVITY, draft.snowSensitivity)
+                putExtra(SoundPickerActivity.EXTRA_SOUND_URI,        draft.soundUri)
+                putExtra(SoundPickerActivity.EXTRA_SOUND_NAME,       draft.soundName)
             }
         )
     }
@@ -220,8 +233,8 @@ class AlarmSettingActivity : PaperActivity() {
     private fun goToSoundPickerDirect() {
         soundPickerDirectLauncher.launch(
             Intent(this, SoundPickerActivity::class.java).apply {
-                putExtra(SoundPickerActivity.EXTRA_SOUND_URI,  pendingSoundUri)
-                putExtra(SoundPickerActivity.EXTRA_SOUND_NAME, pendingSoundName)
+                putExtra(SoundPickerActivity.EXTRA_SOUND_URI,  draft.soundUri)
+                putExtra(SoundPickerActivity.EXTRA_SOUND_NAME, draft.soundName)
             }
         )
     }
@@ -264,11 +277,10 @@ class AlarmSettingActivity : PaperActivity() {
             append(" · ").append(RepeatText.onCard(this@AlarmSettingActivity, alarm))
         }
         // 지금 저장된 지역에 따라 날씨를 가져오는 곳이 다르다. 해외에서 알람을 고칠 때도 맞게 나온다.
-        notice.tvNoticeBody.setText(when (currentRegion(this)) {
-            Region.KR    -> R.string.dialog_weather_notice_body_kr
-            Region.US    -> R.string.dialog_weather_notice_body_us
-            Region.OTHER -> R.string.dialog_weather_notice_body_global
-        })
+        notice.tvNoticeBody.text = WeatherSourceText.sentence(
+            this, WeatherSourceText.planned(this),
+            many = R.string.dialog_weather_notice_body, single = R.string.dialog_weather_notice_body_single
+        )
 
         showPaperDialog(
             title = getString(R.string.dialog_weather_notice_title),

@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <!-- 휴대폰이 켜진 직후에는 mediaPlayback 이 막힌다. 그때 알람을 울리는 데 쓴다 (AlarmService.goForeground) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
@@ -46,6 +48,7 @@
             android:exported="false"/>
 
         <activity android:name=".AlarmRingActivity"
+            android:directBootAware="true"
             android:exported="false"
             android:launchMode="singleTop"
             android:showOnLockScreen="true"
@@ -55,6 +58,7 @@
 
         <!-- 알람 끄기/스누즈 브로드캐스트 (알림 액션 버튼용) -->
         <receiver android:name=".AlarmActionReceiver"
+            android:directBootAware="true"
             android:exported="false"/>
 
         <!-- 알람음 선택 화면 -->
@@ -69,12 +73,23 @@
 
         <!-- 알람 소리/진동 + 전체화면 알림을 담당하는 Foreground Service -->
         <service android:name=".AlarmService"
+            android:directBootAware="true"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback"/>
+            android:foregroundServiceType="mediaPlayback|systemExempted"/>
 
         <!-- AlarmManager 브로드캐스트 수신 -->
         <receiver android:name=".AlarmReceiver"
+            android:directBootAware="true"
             android:exported="false"/>
+
+        <!-- 다시 켜진 뒤 비밀번호를 풀기 전에 알람을 다시 건다. 위의 directBootAware 넷이 그때도 울리게 한다 -->
+        <receiver android:name=".LockedBootReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
 
         <!-- 기기 재시작·앱 업데이트·시간/시간대 변경 시 WorkManager + AlarmManager 복원 -->
         <receiver android:name=".BootReceiver"

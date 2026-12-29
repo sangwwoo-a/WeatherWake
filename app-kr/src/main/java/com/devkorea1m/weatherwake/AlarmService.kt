@@ -1,6 +1,7 @@
 package com.devkorea1m.weatherwake
 
-import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
@@ -17,11 +18,15 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.devkorea1m.weatherwake.core.R as CoreR
 import com.devkorea1m.weatherwake.data.db.AppDatabase
+import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.review.InAppReviewPrompt
 import com.devkorea1m.weatherwake.util.AlarmScheduler
+import com.devkorea1m.weatherwake.util.ArmedAlarm
+import com.devkorea1m.weatherwake.util.ArmedAlarms
 import com.devkorea1m.weatherwake.worker.CheckOutcome
 import com.devkorea1m.weatherwake.worker.WeatherCheckLog
 import com.devkorea1m.weatherwake.worker.WeatherCheckNotifier
@@ -73,21 +78,30 @@ class AlarmService : Service() {
             }
         }
 
+        // 다른 알람이 울리는 중이면 그 알람은 여기서 끝난다. 소리를 멈추지 않고 새로 틀면
+        // 앞 소리를 멈출 방법이 없어 "끄기" 를 눌러도 계속 울린다.
+        val newAlarmId = intent?.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1) ?: -1
+        stopSound()
+        if (RingingAlarm.current != null && currentAlarmId != newAlarmId && currentRepeatDays == 0) {
+            turnOffOneTimeAlarm(currentAlarmId)
+        }
+
         // 최초 알람 시작
-        currentAlarmId    = intent?.getIntExtra(AlarmScheduler.EXTRA_ALARM_ID, -1) ?: -1
+        currentAlarmId    = newAlarmId
         currentRepeatDays = intent?.getIntExtra(AlarmScheduler.EXTRA_REPEAT_DAYS, -1) ?: -1
         currentSoundUri   = intent?.getStringExtra(AlarmScheduler.EXTRA_SOUND_URI) ?: ""
         val isMoved       = intent?.getBooleanExtra(AlarmScheduler.EXTRA_IS_MOVED, false) ?: false
         val movedReason   = intent?.getStringExtra(AlarmScheduler.EXTRA_MOVED_REASON) ?: ""
 
         // 날씨 때문에 앞당겨져 실제로 울린 알람 — 리뷰를 언제 물어볼지 셀 때 쓴다.
-        if (isMoved) InAppReviewPrompt(this).recordBoostedWake()
+        if (isMoved && flags and START_FLAG_REDELIVERY == 0) runCatching { InAppReviewPrompt(this).recordBoostedWake() }
 
         val ringing = RingingAlarm(currentAlarmId, isMoved, movedReason)
         RingingAlarm.current = ringing
         startForegroundWithNotification(ringing)
+        runCatching { playVibration() }
+        runCatching { raiseMutedVolume() }
         playSound(currentSoundUri)
-        playVibration()
         // 같은 내용이 알람 화면에 나오므로 새벽에 남긴 "날씨 확인 결과" 알림은 지운다.
         runCatching { WeatherCheckNotifier.cancel(this, currentAlarmId) }
         // AlarmRingActivity 실행은 startForegroundWithNotification()의 fullScreenIntent가 담당.
@@ -98,10 +112,37 @@ class AlarmService : Service() {
             runCatching { startActivity(ringing.screenIntent(this)) }
         }
 
-        return START_NOT_STICKY
+        // 울리는 중에 메모리가 모자라 앱이 죽으면, 시스템이 같은 알람으로 다시 시작해 이어서 울린다.
+        // 끄거나 "5분 더" 를 누르면 stopSelf 로 끝나 다시 시작하지 않는다.
+        return START_REDELIVER_INTENT
     }
 
     // ─── 알림 생성 ────────────────────────────────────────────────────
+
+    /**
+     * 안드로이드 15 부터 휴대폰이 켜진 직후에는 mediaPlayback 서비스를 시작할 수 없어 앱이 죽었다.
+     * 정확한 알람 권한이 있는 앱에 허용된 systemExempted 로 다시 시도한다.
+     * 둘 다 막혀도 예외로 앱이 죽지 않게 해서, 시스템이 멈출 때까지라도 울린다.
+     */
+    private fun goForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification)
+            return
+        }
+        val types = buildList {
+            add(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        }
+        for (type in types) {
+            try {
+                startForeground(NOTIFICATION_ID, notification, type)
+                return
+            } catch (e: Exception) {
+                Log.e("AlarmService", "foreground type $type refused", e)
+            }
+        }
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification) }
+    }
 
     private fun startForegroundWithNotification(ringing: RingingAlarm) {
         val (alarmId, isMoved, movedReason) = ringing
@@ -175,12 +216,7 @@ class AlarmService : Service() {
             .addAction(0, getString(R.string.action_dismiss), dismissPi)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        goForeground(notification)
 
         // 알람 UI 는 위 notification 의 fullScreenIntent 가 담당한다.
         // Android 14+ USE_FULL_SCREEN_INTENT 권한이 없으면 HUN 으로 다운그레이드되지만,
@@ -207,24 +243,39 @@ class AlarmService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, silentNotification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIFICATION_ID, silentNotification)
-        }
+        goForeground(silentNotification)
     }
 
     // ─── 소리 / 진동 ─────────────────────────────────────────────────
 
+    /**
+     * 고른 소리를 튼다. 파일이 지워졌거나 휴대폰 알람음이 "없음" 이면 다음 소리로 넘어간다.
+     * 소리 없는 알람이 되지 않게 하는 것이 먼저다.
+     */
     private fun playSound(soundUri: String) {
-        val uri: Uri = if (soundUri.isNotBlank()) Uri.parse(soundUri)
-                       else RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        ringtone = RingtoneManager.getRingtone(this, uri)
-        ringtone?.audioAttributes = AudioAttributes.Builder()
+        ringtone = sequenceOf(
+            soundUri.takeIf { it.isNotBlank() }?.let(Uri::parse),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            runCatching { RingtoneManager.getValidRingtoneUri(this) }.getOrNull()
+        ).filterNotNull().firstNotNullOfOrNull(::startRingtone)
+        soundHandler.postDelayed(keepPlaying, SOUND_CHECK_MS)
+    }
+
+    /** 소리가 실제로 나기 시작했을 때만 돌려준다. */
+    private fun startRingtone(uri: Uri): Ringtone? = runCatching {
+        val sound = RingtoneManager.getRingtone(this, uri) ?: return null
+        sound.audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) sound.isLooping = true
+        sound.play()
+        if (sound.isPlaying) sound else null.also { sound.stop() }
+    }.getOrNull()
+
+    /** 알람 음량이 0 이면 절반으로 올린다. 방해 금지 설정에 따라 시스템이 거부할 수 있다. */
+    private fun raiseMutedVolume() {
         val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         if (audioManager.getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
             audioManager.setStreamVolume(
@@ -233,28 +284,27 @@ class AlarmService : Service() {
                 0
             )
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            ringtone?.isLooping = true
-            ringtone?.play()
-        } else {
-            soundHandler.removeCallbacks(replayWhenEnded)
-            soundHandler.post(replayWhenEnded)
-        }
     }
 
-    /** 안드로이드 8 에는 반복 재생이 없다. 끝났는지 1초마다 보고 다시 튼다. */
+    /**
+     * 끌 때까지 소리가 나는지 계속 보고, 멈춰 있으면 다시 튼다. 안드로이드 8 에는 반복 재생이 없고,
+     * 방해 금지로 알람까지 막혀 있으면 소리가 시작되지 않으므로 막힌 것이 풀렸을 때 울리게 한다.
+     */
     private val soundHandler = Handler(Looper.getMainLooper())
-    private val replayWhenEnded = object : Runnable {
+    private val keepPlaying = object : Runnable {
         override fun run() {
-            val sound = ringtone ?: return
-            if (!sound.isPlaying) sound.play()
-            soundHandler.postDelayed(this, 1000)
+            if (runCatching { ringtone?.isPlaying }.getOrNull() == true) {
+                soundHandler.postDelayed(this, SOUND_CHECK_MS)
+            } else {
+                playSound(currentSoundUri)   // 다음 확인도 여기서 다시 건다
+            }
         }
     }
 
     private fun stopSound() {
-        soundHandler.removeCallbacks(replayWhenEnded)
-        ringtone?.stop()
+        soundHandler.removeCallbacks(keepPlaying)
+        runCatching { ringtone?.stop() }
+        ringtone = null
     }
 
     @Suppress("DEPRECATION")
@@ -284,21 +334,27 @@ class AlarmService : Service() {
         // 초기값으로 돌아가 있으므로, 인텐트의 EXTRA_ALARM_ID_ACTION 으로 보조 조회 후 DB 에서 직접 확인한다.
         val fallbackId = intent?.getIntExtra(EXTRA_ALARM_ID_ACTION, -1) ?: -1
         val idForCheck = if (currentAlarmId != -1) currentAlarmId else fallbackId
-        if (idForCheck != -1) {
-            // runBlocking 으로 DB 업데이트 완료 후 stopSelf() 호출해야 프로세스 종료 경쟁에서 누락되지 않는다.
-            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-                val dao = AppDatabase.getInstance(applicationContext).alarmDao()
-                val repeatDays = if (currentRepeatDays != -1) {
-                    currentRepeatDays
-                } else {
-                    dao.getAlarmById(idForCheck)?.repeatDays ?: -1
-                }
-                if (repeatDays == 0) dao.setEnabled(idForCheck, false)
-            }
-        }
+        if (idForCheck != -1) turnOffOneTimeAlarm(idForCheck)
 
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** 한 번짜리 알람이면 끈다. 반복 알람은 그대로 둔다. */
+    private fun turnOffOneTimeAlarm(alarmId: Int) {
+        // 재부팅 뒤 잠긴 동안에는 DB 를 못 연다. 울린 기록이 남아 있어 잠금을 풀면 AlarmRestorer 가 끈다.
+        if (!ArmedAlarms.isUnlocked(this)) return
+        // runBlocking 으로 DB 업데이트 완료 후 stopSelf() 호출해야 프로세스 종료 경쟁에서 누락되지 않는다.
+        runCatching {
+            runBlocking(Dispatchers.IO) {
+                val dao = AppDatabase.getInstance(applicationContext).alarmDao()
+                if (dao.getAlarmById(alarmId)?.repeatDays == 0) {
+                    dao.setEnabled(alarmId, false)
+                    // 혹시 내일로 다시 걸린 예약이 있어도 울리지 않게 한다.
+                    AlarmScheduler.cancel(applicationContext, alarmId)
+                }
+            }
+        }.onFailure { Log.e("AlarmService", "one-time alarm not turned off", it) }
     }
 
     private fun snoozeAlarm(intent: Intent) {
@@ -310,24 +366,13 @@ class AlarmService : Service() {
 
         // 5분 후 알람 재등록 — 사용자가 선택한 원본 알람음을 그대로 유지
         val snoozeMs = System.currentTimeMillis() + SNOOZE_DURATION_MS
-        val snoozeIntent = Intent(this, AlarmReceiver::class.java).apply {
-            putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
-            putExtra(AlarmScheduler.EXTRA_IS_MOVED, false)
-            putExtra(AlarmScheduler.EXTRA_MOVED_REASON, "")
-            putExtra(AlarmScheduler.EXTRA_SOUND_URI, currentSoundUri)
-            // 1회성 알람 여부를 스누즈 후 재발동 시에도 유지해야 자동 비활성화가 동작함
-            putExtra(AlarmScheduler.EXTRA_REPEAT_DAYS, currentRepeatDays)
-        }
-        val snoozePi = PendingIntent.getBroadcast(
-            this, alarmId + AlarmScheduler.SNOOZE_REQUEST_OFFSET, snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        try {
-            val alarmManager = getSystemService(AlarmManager::class.java)
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(snoozeMs, snoozePi), snoozePi
-            )
-        } catch (_: SecurityException) {}
+        // 서비스가 죽었다 다시 살아난 경우 값이 비어 있다. 그때는 DB 에서 읽는다.
+        val alarm = if (currentRepeatDays != -1) {
+            AlarmEntity(id = alarmId, hour = 0, minute = 0, repeatDays = currentRepeatDays, soundUri = currentSoundUri)
+        } else runCatching {
+            runBlocking(Dispatchers.IO) { AppDatabase.getInstance(applicationContext).alarmDao().getAlarmById(alarmId) }
+        }.getOrNull() ?: AlarmEntity(id = alarmId, hour = 0, minute = 0)
+        AlarmScheduler.arm(this, ArmedAlarm(alarm, ringMs = snoozeMs, originalMs = snoozeMs, snooze = true))
 
         sendBroadcast(Intent(ACTION_FINISH_RING).setPackage(packageName))
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -346,6 +391,7 @@ class AlarmService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        private const val SOUND_CHECK_MS = 1_000L
         const val NOTIFICATION_ID       = 1001
         const val ACTION_DISMISS        = "com.devkorea1m.weatherwake.ACTION_DISMISS"
         const val ACTION_SNOOZE         = "com.devkorea1m.weatherwake.ACTION_SNOOZE"

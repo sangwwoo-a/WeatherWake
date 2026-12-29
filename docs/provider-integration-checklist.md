@@ -17,15 +17,19 @@
 - 이 번역이 없으면 `CrossValidatingWeatherProvider` 의 OWM 폴백이 우회됨.
 
 ### 2. Attribution 의 진실의 원천: **WeatherSnapshot.sources**
-- Region 은 "시도할 공급자" (라우팅 힌트) 일 뿐. 실제 UI 에 표시되는 출처는
-  반드시 `weather.sources` 기반.
+- `sourcesFor()` 는 "물어볼 공급자" 일 뿐이다. 답이 온 뒤 화면의 출처는
+  반드시 `weather.sources` 로 적는다.
 - 공급자가 Success 를 반환할 때 자기 `WeatherSource` 라벨을 반드시 포함.
-- `CrossValidatingWeatherProvider.merge()` 는 성공한 공급자 합집합 전파.
+- `CrossValidatingWeatherProvider` 는 성공한 공급자 합집합 전파.
 
-### 3. bbox 는 근사치일 뿐 — 경계 케이스는 항상 터진다
-- 국경 쌍둥이 도시(El Paso/Juárez 등) 는 bbox 로 분리 불가.
-- 정확한 국경 판정은 reverse-geocoding 이 필요. v2 로 연기.
-- bbox 경계 오류는 원칙 1·2 가 자동으로 커버 (사용자에게는 OWM 으로 정확한 값 + 정직한 attribution).
+### 3. 나라는 점 하나로 정하지 않는다
+- 앱은 대략적인 위치만 받는다. `CountryBorders` 가 좌표 둘레 5km 상자에 닿는 나라를 모두
+  돌려주고, 상자에 나라가 없으면(바다) 30km 상자로 한 번 더 찾는다.
+- 후보가 둘이면 두 나라 기관을 모두 부른다. 한 곳이라도 비·눈이면 앞당긴다.
+- 국경 자료(country-coder)의 바다 쪽 경계는 거칠다. 틀려도 원칙 1·2 가 받쳐 준다.
+
+### 4. 위치로 알아낸 나라 이름을 화면과 알림에 쓰지 않는다
+- 기관 이름만 적는다. 분쟁 지역에서 나라 이름은 그 자체로 문제가 된다.
 
 ---
 
@@ -36,55 +40,39 @@
 - **NWS** (미 국립기상청) — 이미 통합. 미국 전역 커버.
 - **OWM** (OpenWeatherMap) — 이미 통합. 전 세계 폴백.
 
-### 🟢 다음 추가 후보 (안전)
-- **BOM** (Australia Bureau of Meteorology)
-  - 지리적 격리: 이웃국과 바다로 수백 km 이상 분리 (NZ 1800km, Indonesia 500km+)
-  - 제안 박스: `lat in -44.0..-10.5 && lon in 113.0..154.0 -> AU`
-  - Kupang(인니 -10.17°S) / Port Moresby(PNG -9.45°S) 자동 제외 (북쪽 -10.5 컷)
-  - Auckland(NZ 174.76°E) / Vanuatu(168°E) / Fiji(178°E) 자동 제외 (경도 154 컷)
-  - 외딴 호주령(Christmas · Cocos · Norfolk · Lord Howe, 합산 ~5,000명) 은 v1 엔 OTHER 로 폴백 허용.
+- **CMC** (캐나다 기상 센터) — 코드는 갈래 `feat/offline-country-canada` 에 있고 아직 합치지 않았다. 알람 안정성 시험이 먼저다.
 
-### 🔴 현재 방식으론 **절대 추가 금지** (v2 reverse-geocode 선행 필요)
-- **JMA** (일본 기상청)
-  - 근거: 한일 경계 bbox 분리 근본 불가 + **독도 주권 이슈**
-  - 치명 시나리오: 독도(37.24°N, 131.87°E) → bbox 상 KR/JP 어느 박스든 겹쳐 JMA 가 호출될 수 있음 → "한국 사용자에게 독도 날씨를 일본 기상청에서 받아왔다고 표시" → 리뷰 재난 + 언론 이슈
-  - 실패하는 좌표 쌍:
-    | 지점 | 주권 | 좌표 | bbox 분리 가능? |
-    |---|---|---|---|
-    | 부산 🇰🇷 | KR | 35.18, 129.07 | ❌ 쓰시마 34.3, 129.3 와 14km |
-    | 쓰시마 🇯🇵 | JP | 34.3, 129.3 | 〃 |
-    | 울릉도 🇰🇷 | KR | 37.5, 130.9 | ❌ 오키제도 36.2, 133.3 와 근접 |
-    | 독도 🇰🇷 | KR | 37.24, 131.87 | ❌ JP 연안과 동일 경도대 |
-  - **대안 경로**:
-    1. **권장**: `app-jp` 별도 모듈로 JMA 전용 일본 앱 출시 (한국 앱과 공급자 분리)
-    2. v2 reverse-geocode 도입 후 country code 기반 라우팅 (독도 = KR 명시)
-    3. "주권 민감 지역 하드코딩" — 독도·울릉도 반경 원형 우선 KR 고정
+### 🟢 다음 추가 후보
+- 그 갈래의 `:data-openmeteo` 를 합치면, Open-Meteo 에 있는 기관은 `WeatherWakeApp` 의 표에 한 줄을 더하면 된다.
+  예) `"JP" to OpenMeteoWeatherProvider("jma_seamless", WeatherSource.JMA)`
+- **BOM** (호주): 이웃 나라와 바다로 멀리 떨어져 있어 안전하다.
+- **DWD (독일)**, **Met Office (영국)**, **Météo-France**: 국경 자료로 가릴 수 있다.
 
-### 🟡 기타 검토 필요
-- **MetService NZ**: 호주와 비슷한 지리적 격리. bbox 안전.
-- **DWD (독일)**: 유럽은 국가 수 많고 국경 복잡. v2 reverse-geocode 후 검토.
-- **Met Office (UK)**: 섬나라라 bbox 가능하나 아일랜드 공화국과 섬 공유.
+### 🟡 JMA (일본 기상청) — 넣기 전에 상우 님 결정이 필요
+- 예전에는 네모 상자로 부산·대마도·독도를 나눌 수 없어 금지였다. 지금 자료로는
+  독도 = KR, 부산 해운대 = KR 하나만, 대마도 = JP 하나만 나온다 (`CountryBordersTest`).
+- 그래도 독도 날씨 출처가 일본 기관으로 표시되면 안 된다. 이 시험을 절대 빼지 않는다.
+
+### 무료 조건
+- Open-Meteo 무료 API 는 광고와 구독이 없는 비상업용 앱만, 하루 1만 번까지다.
+  수익화를 하면 유료 요금제로 바꿔야 한다. 화면의 Open-Meteo 링크를 빼면 안 된다.
 
 ---
 
 ## 공급자 추가 체크리스트
 
 1. [ ] **WeatherSource enum 에 항목 추가** (`core/.../domain/WeatherSource.kt`)
-2. [ ] **Region enum 에 항목 추가** + bbox 정의 (`core/.../domain/Region.kt`)
-   - 이웃국 주요 도시 좌표 eyeball 검증
-   - 특히 국경·해상 경계·외딴 영토 케이스 나열
+2. [ ] **국경 시험에 그 나라의 도시·섬·국경 도시를 추가** (`CountryBordersTest`)
 3. [ ] **Provider 구현**
    - API 의 "no data" 표현 방식 문서화 (HTTP 404? 빈 배열? sentinel?)
    - 어댑터에서 모든 "no data" 표현을 `AppResult.Error` 로 번역
    - Success 반환 시 `sources = setOf(WeatherSource.XXX)` 포함
    - `getCurrentWeather` / `getForecastAt` 양쪽 동일 정책 적용
-4. [ ] **RegionalWeatherProvider 라우팅 추가**
-5. [ ] **Attribution 문자열 추가** (ko/en/default 3 locale)
-   - `weather_attribution_xx` (2-공급자 문구)
-   - `weather_attribution_xx_single` (단독 폴백 문구 — 필요 시)
-   - `MainActivity.renderAttribution()` 의 when 분기에 케이스 추가
+4. [ ] **`WeatherWakeApp` 의 `national` 표에 나라 코드와 공급자 추가**
+5. [ ] **출처 표시 추가**: `weather_attribution_xx` (ko/en/default)와 `WeatherSourceText` 의 이름·링크.
+   그 기관의 이용 조건이 요구하는 문구와 링크를 확인한다
 6. [ ] **디버그 좌표 주입기에 경계 케이스 도시 추가**
-   - 정상 케이스 + 이웃국 주요 도시 + bbox 경계 도시
+   - 정상 케이스 + 이웃국 주요 도시 + 국경 도시
 7. [ ] **해외 테스터 확보**
    - 해당 공급자 지역에 거주하는 테스터 1명 이상
    - 출시 전 Internal Testing 트랙 필수
@@ -94,21 +82,26 @@
 
 ## 유지해야 할 테스트 좌표 (회귀 방지)
 
-디버그 좌표 주입기(`MainActivity.showDebugCoordInjector`) 에 다음을 유지:
+디버그 좌표 주입기(`DebugMenu`)와 `CountryBordersTest` 에 다음을 유지:
 
 | 카테고리 | 도시 | 좌표 | 기대 sources |
 |---|---|---|---|
 | KR 정상 | Seoul | 37.57, 126.98 | {KMA, OWM} |
-| KR 경계(울릉·독도 박스) | Dokdo | 37.24, 131.87 | {KMA, OWM} |
+| KR 섬 | Dokdo | 37.24, 131.87 | {KMA, OWM} |
 | US 정상 | San Francisco | 37.77, -122.42 | {NWS, OWM} |
 | US 판핸들 | Juneau | 58.3, -134.42 | {NWS, OWM} |
-| 큐슈 (PR#25 수정) | Oita | 33.24, 131.61 | {OWM} |
-| 캐나다 (PR#25 수정) | Vancouver | 49.28, -123.12 | {OWM} |
-| 유콘 (PR#25 수정) | Whitehorse | 60.72, -135.05 | {OWM} |
+| 큐슈 | Oita | 33.24, 131.61 | {OWM} |
+| 캐나다 | Vancouver | 49.28, -123.12 | {OWM} |
+| 유콘 | Whitehorse | 60.72, -135.05 | {OWM} |
 | 멕시코 경계 | Monterrey | 25.67, -100.32 | {OWM} |
-| bbox 한계 | Toronto | 43.65, -79.38 | {OWM} (NWS 404 폴백) |
-| bbox 한계 | Tijuana | 32.51, -117.04 | {OWM} (NWS 404 폴백) |
-| OTHER 단독 | Hong Kong | 22.32, 114.17 | {OWM} |
+| 캐나다 | Toronto | 43.65, -79.38 | {OWM} |
+| 멕시코 국경 | Tijuana | 32.51, -117.04 | {OWM} (NWS 404 폴백) |
+| OWM 단독 | Hong Kong | 22.32, 114.17 | {OWM} |
+| KR 앞바다 (기상청 실황 -999) | 해운대 앞바다 | 35.05, 129.25 | {OWM}, 예보는 {KMA, OWM} |
+| KR 서해 5도 | 백령도 | 37.97, 124.72 | {KMA, OWM} |
+| 대마도 | Tsushima | 34.20, 129.29 | {OWM} |
+| 미국·캐나다 국경 | Detroit | 42.33, -83.05 | {NWS, OWM} |
+| 미국·캐나다 국경 | Windsor | 42.31, -83.04 | {OWM} (NWS 404) |
 
 새 공급자 추가 시 **이 목록은 절대 줄어들지 않아야** 한다 (회귀 방지).
 새 공급자 커버리지에 해당하는 도시들을 추가만 할 것.
@@ -122,4 +115,4 @@
 - 공급자 추가로 기능이 늘어나는 것보다, **잘못된 출처 표기로 신뢰가 깨지는 것**
   의 비용이 훨씬 크다.
 - 의심스러운 케이스는 추가 보류. OWM 폴백으로 기능은 멀쩡하다.
-- 특히 주권·영토 민감 지역에서는 bbox 보다 reverse-geocode 가 **최소 요구사양**.
+- 특히 주권·영토 민감 지역은 `CountryBordersTest` 로 먼저 확인한다.

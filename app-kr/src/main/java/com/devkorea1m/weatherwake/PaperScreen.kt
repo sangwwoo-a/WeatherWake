@@ -2,17 +2,16 @@ package com.devkorea1m.weatherwake
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Build
 import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.util.AttributeSet
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -22,12 +21,20 @@ import java.util.Locale
 /**
  * 화면을 시스템 바 뒤까지 넓히고 바 아이콘을 종이색에 맞춘다. 기기의 어두운 모드가 아니라
  * 앱에서 고른 색상을 따른다. super.onCreate 앞에서 부른다.
+ *
+ * androidx 의 enableEdgeToEdge() 는 안드로이드 15에서 지원 중단된 명령(setStatusBarColor 등)을
+ * 품고 있어 쓰지 않는다. 안드로이드 15부터는 시스템이 화면을 넓히고, 그 앞 버전의 투명한 바와
+ * 카메라 구멍 처리는 테마(themes.xml)가 맡는다.
  */
 fun ComponentActivity.enablePaperEdgeToEdge() {
-    val style =
-        if (resources.getBoolean(R.bool.dark)) SystemBarStyle.dark(Color.TRANSPARENT)
-        else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+    }
+    val light = !resources.getBoolean(R.bool.dark)
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = light
+        isAppearanceLightNavigationBars = light
+    }
 }
 
 /** 카드와 알람 화면의 시각 표기. 기기 설정과 상관없이 12시간제로 통일한다. */

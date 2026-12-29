@@ -18,15 +18,16 @@
 
 ## 날씨 데이터
 
-좌표를 기준으로 지역에 맞는 공급자를 자동으로 고릅니다.
+좌표 둘레의 나라를 앱 안의 국경 자료로 찾아 맞는 공급자를 고릅니다. 나라 판별에는 네트워크를 쓰지 않습니다.
 
-| 지역 | 1차 | 2차 |
-|---|---|---|
-| 한국 | 기상청 초단기실황·초단기예보 | OpenWeatherMap |
-| 미국 | NWS 관측·시간별 예보 | OpenWeatherMap |
-| 그 외 | OpenWeatherMap | — |
+| 지역 | 함께 보는 공급자 |
+|---|---|
+| 한국 | 기상청 초단기실황·초단기예보 + OpenWeatherMap |
+| 미국 | NWS 관측·시간별 예보 + OpenWeatherMap |
+| 국경 근처 | 닿는 나라의 공급자 모두 + OpenWeatherMap |
+| 그 외 | OpenWeatherMap |
 
-지역 특화 공급자와 OpenWeatherMap 결과는 가중치(0.6 / 0.4, 임계값 0.3)로 교차 검증합니다. 한쪽이 실패하면 성공한 쪽 값을 쓰고, 화면에 표시하는 출처는 실제로 응답한 공급자를 따릅니다. 한국 좌표는 기상청 5km 격자(nx, ny)로 변환해 요청합니다.
+한 곳이라도 앞당길 만한 비나 눈을 예보하면 앞당깁니다. 자료가 없거나 실패하거나 12초 안에 답이 없는 곳은 빼고 판단하며, 화면에 표시하는 출처는 실제로 응답한 공급자를 따릅니다. 한국 좌표는 기상청 5km 격자(nx, ny)로 변환해 요청합니다.
 
 위치는 현재 위치(대략적 위치)를 쓰거나, 목록에서 직접 고를 수 있습니다. 목록에는 한국 시·군·구, 미국 주·도시, 영국·호주 주요 도시까지 394개 지역이 들어 있습니다.
 
@@ -36,7 +37,7 @@
 - 광고와 분석 SDK를 넣지 않았고, 인앱 결제도 없습니다.
 - 위치 권한은 `ACCESS_COARSE_LOCATION` 하나만 요청합니다. 정밀 위치 권한은 요청하지 않습니다.
 - 위치는 날씨 조회 요청에만 쓰고, 앱이 위치 이력을 따로 쌓지 않습니다. 사용자가 목록에서 고른 지역의 좌표만 기기에 저장됩니다.
-- 날씨 조회 때 좌표가 해당 공급자(기상청, NWS, OpenWeatherMap)로 전송됩니다. 그 외의 데이터를 외부로 보내지 않습니다.
+- 날씨 조회 때 좌표가 해당 공급자(기상청, NWS, OpenWeatherMap)로 전송됩니다. 국경 근처에서는 두 나라 공급자에게 모두 전송됩니다. 그 외의 데이터를 외부로 보내지 않습니다.
 - 알람과 설정은 기기 안 Room DB와 SharedPreferences에만 저장되고, 앱을 지우면 함께 삭제됩니다.
 
 ## 요구 사항
@@ -77,7 +78,7 @@ kma.service.key=YOUR_DATA_GO_KR_SERVICE_KEY
 
 ## 스택
 
-Kotlin 2.0 · AGP 8.9.1 · Gradle 8.14 · Android Views + ViewBinding (Compose 미사용) · Room · WorkManager · Retrofit / OkHttp / Gson · Play Services Location · Coroutines
+Kotlin 2.2 · AGP 9.1.1 · Gradle 9.3.1 · Android Views + ViewBinding (Compose 미사용) · Room · WorkManager · Retrofit / OkHttp / Gson · Play Services Location · Coroutines
 
 ## 변경 이력
 

@@ -9,15 +9,16 @@ import android.net.Uri
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.method.LinkMovementMethod
-import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
@@ -30,15 +31,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.devkorea1m.weatherwake.data.model.AlarmEntity
 import com.devkorea1m.weatherwake.data.model.WeatherConditionType
 import com.devkorea1m.weatherwake.data.repository.AppResult
-import com.devkorea1m.weatherwake.domain.Region
 import com.devkorea1m.weatherwake.domain.WeatherSource
+import com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
 import com.devkorea1m.weatherwake.databinding.ActivityMainBinding
 import com.devkorea1m.weatherwake.review.InAppReviewPrompt
 import com.devkorea1m.weatherwake.setup.SetupNotice
 import com.devkorea1m.weatherwake.setup.SetupStatus
+import com.devkorea1m.weatherwake.util.AlarmRestorer
 import com.devkorea1m.weatherwake.util.LocationHelper
 import com.devkorea1m.weatherwake.viewmodel.AlarmViewModel
 import com.devkorea1m.weatherwake.worker.WeatherCheckLog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -100,6 +103,12 @@ class MainActivity : PaperActivity() {
         setContentView(b.root)
 
         reviewPrompt.recordAppOpen()
+        // 강제 종료나 새 휴대폰으로 옮긴 뒤에는 카드는 켜져 있는데 예약이 없다. 빠진 알람을 다시 건다.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                AlarmRestorer.restore(applicationContext, RingingAlarm.current?.alarmId, onlyMissing = true)
+            }.onFailure { Log.e("MainActivity", "restore failed", it) }
+        }
         // Edge-to-edge insets 처리
         ViewCompat.setOnApplyWindowInsetsListener(b.root) { view, insets ->
             val systemBars = insets.getInsets(
@@ -109,6 +118,7 @@ class MainActivity : PaperActivity() {
             insets
         }
 
+        onBackPressedDispatcher.addCallback(this, leaveSelection)
         setSupportActionBar(b.toolbar)
         b.toolbar.overflowIcon = ContextCompat.getDrawable(this, R.drawable.ic_more)
 
@@ -155,11 +165,8 @@ class MainActivity : PaperActivity() {
             refreshWeatherCard()
         }
 
-        // 날씨 데이터 출처 — 초기 placeholder (로케일 기본값). 실제 attribution 은
-        // refreshWeatherCard() 가 공급자 호출 후 snapshot.sources 로 다시 주입.
-        // 여기서 Region 으로 추측하는 이유: 첫 프레임에 "OpenWeatherMap 제공" 같은
-        // 텍스트가 빈 공간 없이 보이도록 하기 위함 (한 프레임이라도 공란 방지).
-        setupWeatherAttributionByRegion(Region.KR)
+        // 날씨 출처. 응답이 오면 실제로 답한 기관으로 바뀐다.
+        showWeatherSources(WeatherSourceText.planned(this))
 
         // DevKorea1m 브랜드 워터마크 — "Built by DevKorea[1m]" 형태, "1m"은 YouTube Red, 탭 시 홈페이지
         setupBrandWatermark()
@@ -209,13 +216,9 @@ class MainActivity : PaperActivity() {
     }
 
     // ─── 뒤로가기: 선택 모드 해제 ────────────────────────
-    override fun onBackPressed() {
-        if (adapter.isSelectionMode) {
-            adapter.clearSelection()
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
-        }
+    // 선택 모드일 때만 켠다. 안드로이드 16부터 onBackPressed() 는 불리지 않는다.
+    private val leaveSelection = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = adapter.clearSelection()
     }
 
     // ─── 툴바 오버플로 메뉴 (개인정보처리방침 / 이용약관) ────
@@ -254,6 +257,7 @@ class MainActivity : PaperActivity() {
 
     // ─── 선택 모드 UI 업데이트 ───────────────────────────
     private fun updateSelectionBar(isActive: Boolean, count: Int) {
+        leaveSelection.isEnabled = isActive
         if (isActive) {
             b.selectionBar.visibility = android.view.View.VISIBLE
             b.fabAdd.isVisible = false
@@ -494,10 +498,10 @@ class MainActivity : PaperActivity() {
 
                 b.tvWeatherCity.text   = latLon.label
                 b.tvWeatherStatus.text = getString(R.string.message_checking_weather)
-                // 로딩 중엔 Region 추측 기반 placeholder. 응답 후 실제 sources 로 교체.
-                setupWeatherAttributionByRegion(Region.fromCoordinates(latLon.lat, latLon.lon))
+                // 기다리는 동안에는 물어볼 곳을, 답이 오면 실제로 답한 곳을 적는다.
+                showWeatherSources(WeatherWakeRuntime.weatherProvider.sourcesFor(latLon.lat, latLon.lon))
 
-                when (val result = com.devkorea1m.weatherwake.runtime.WeatherWakeRuntime
+                when (val result = WeatherWakeRuntime
                     .weatherProvider.getCurrentWeather(lat = latLon.lat, lon = latLon.lon)) {
                     is AppResult.Success -> {
                         val weather = result.data
@@ -506,14 +510,11 @@ class MainActivity : PaperActivity() {
                         // 수동 선택 시 사용자가 고른 라벨 유지, GPS 자동감지일 때만 OWM 반환값 사용
                         // OWM은 좌표 인근의 임의 dong 단위를 반환할 수 있어 사용자 의도와 어긋날 수 있음
                         b.tvWeatherCity.text   = if (LocationHelper.isUseGps(this@MainActivity)) {
-                            weather.cityName
+                            weather.cityName.ifBlank { latLon.label }
                         } else {
                             latLon.label
                         }
-                        // 정직한 attribution: Region 이 아니라 **실제로 값을 준 공급자** 기준.
-                        // 예) Monterrey(US 박스 안) 에서 NWS 404 → OWM 단독 → sources={OWM}
-                        //     → "OpenWeatherMap 제공" 으로 정확히 표시.
-                        setupWeatherAttributionBySources(weather.sources)
+                        showWeatherSources(weather.sources)
                     }
                     is AppResult.NetworkError -> {
                         b.tvWeatherStatus.text = getString(R.string.message_weather_server_error, result.code)
@@ -535,95 +536,9 @@ class MainActivity : PaperActivity() {
         }
     }
 
-    /**
-     * 상단 날씨 카드 하단의 출처 표시.
-     *
-     * **이 함수군은 UI 의 attribution 을 다루는 유일한 경로**이며, 두 형태로 제공:
-     *  - [setupWeatherAttributionByRegion]: 공급자 호출 **전** placeholder (로딩 중 공백 방지)
-     *  - [setupWeatherAttributionBySources]: 공급자 호출 **후** 진실 (snapshot.sources 기반)
-     *
-     * 사용자에게 보이는 최종 attribution 은 항상 후자여야 한다. 전자는 잠깐의
-     * 로딩 프레임에서만 유효하며, 응답이 오면 즉시 덮어써진다.
-     */
-    private fun setupWeatherAttributionByRegion(region: Region) {
-        // Region 은 "시도할" 공급자 집합을 표현. 최선의 추측이므로 "실제" 와
-        // 다를 수 있음을 의식하고 placeholder 로만 사용.
-        val guessedSources = when (region) {
-            Region.KR    -> setOf(WeatherSource.KMA, WeatherSource.OWM)
-            Region.US    -> setOf(WeatherSource.NWS, WeatherSource.OWM)
-            Region.OTHER -> setOf(WeatherSource.OWM)
-        }
-        renderAttribution(guessedSources)
-    }
-
-    /**
-     * **정직한** attribution — [WeatherSnapshot.sources] 기반.
-     *
-     * 예) Monterrey(US 박스 안이지만 멕시코 도시):
-     *   - Region 라우팅은 US 로 NWS 를 시도하지만
-     *   - NWS 가 404 → CrossValidatingWeatherProvider 가 OWM 폴백
-     *   - snapshot.sources == {OWM} → UI 는 "OpenWeatherMap 제공" 정확히 표시
-     *
-     * sources 가 비어있으면 (Worker 시뮬레이션 등 비정상 경로) OWM 로 폴백 —
-     * "모름" 을 표시하기보다 가장 범용적인 공급자 라벨이 안전.
-     */
-    private fun setupWeatherAttributionBySources(sources: Set<WeatherSource>) {
-        val effective = sources.ifEmpty { setOf(WeatherSource.OWM) }
-        renderAttribution(effective)
-    }
-
-    /**
-     * [sources] 집합 → 문자열 + ClickableSpan 으로 구성한 후 TextView 주입.
-     *
-     * 문자열 선택 기준:
-     *  - {KMA, OWM}  → "기상청 국가기후데이터센터 + OpenWeatherMap 교차 검증 중"
-     *  - {NWS, OWM}  → "NWS + OpenWeatherMap 교차 검증 중"
-     *  - {OWM}       → "OpenWeatherMap 제공"
-     *  - {KMA}       → "기상청 국가기후데이터센터" (OWM 실패 상황 — 드물지만 있을 수 있음)
-     *  - {NWS}       → "NWS"
-     *  - {}          → 호출부에서 이미 OWM 으로 폴백했으니 여기 도달 시엔 {OWM}
-     *
-     * ClickableSpan 은 각 공급자명에 적용 — 약관(공공데이터포털·OWM·NWS)상 출처
-     * 링크 요구를 만족. 밑줄·파란색은 제거해 본문과 톤 통일.
-     */
-    private fun renderAttribution(sources: Set<WeatherSource>) {
-        val full = getString(
-            when {
-                sources.containsAll(listOf(WeatherSource.KMA, WeatherSource.OWM)) -> R.string.weather_attribution_kr
-                sources.containsAll(listOf(WeatherSource.NWS, WeatherSource.OWM)) -> R.string.weather_attribution_us
-                sources == setOf(WeatherSource.OWM) -> R.string.weather_attribution_global
-                sources == setOf(WeatherSource.KMA) -> R.string.weather_attribution_kma
-                sources == setOf(WeatherSource.NWS) -> R.string.weather_attribution_nws
-                else -> R.string.weather_attribution_global   // 방어 폴백
-            }
-        )
-
-        val sb = SpannableStringBuilder(full)
-
-        // 기본 ClickableSpan 은 시스템 링크색(파란색) + 밑줄을 강제로 덧씌워 주변 텍스트와
-        // 시각적 불일치가 생긴다. 여기선 공급자 표기 자체가 문장의 일부로 읽히길 원하므로
-        // updateDrawState 로 링크 스타일을 제거.
-        fun linkSpan(url: String) = object : ClickableSpan() {
-            override fun onClick(widget: View) { openUrl(url) }
-            override fun updateDrawState(ds: android.text.TextPaint) {
-                ds.isUnderlineText = false
-            }
-        }
-
-        // 실제 sources 에 포함된 공급자만 링크 span 적용 — 약관 의무 이행.
-        val spans: List<Pair<String, String>> = buildList {
-            if (WeatherSource.KMA in sources) add(getString(R.string.weather_attribution_kma) to "https://data.kma.go.kr")
-            if (WeatherSource.NWS in sources) add(getString(R.string.weather_attribution_nws) to "https://www.weather.gov")
-            if (WeatherSource.OWM in sources) add(getString(R.string.weather_attribution_owm) to "https://openweathermap.org")
-        }
-        spans.forEach { (name, url) ->
-            val start = full.indexOf(name)
-            if (start >= 0) {
-                sb.setSpan(linkSpan(url), start, start + name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
-
-        b.tvWeatherAttribution.text = sb
+    /** 날씨 카드 아래의 출처. 기관 이름마다 링크를 건다 (각 기관의 이용 조건). */
+    private fun showWeatherSources(sources: Set<WeatherSource>) {
+        b.tvWeatherAttribution.text = WeatherSourceText.attribution(this, sources, ::openUrl)
         // ClickableSpan 이 탭을 받으려면 LinkMovementMethod 가 필수
         b.tvWeatherAttribution.movementMethod = LinkMovementMethod.getInstance()
     }

@@ -9,7 +9,13 @@ data class WeatherResponse(
     @SerializedName("name")    val cityName: String,
     @SerializedName("dt")      val timestamp: Long,
     @SerializedName("rain")    val rain: PrecipInfo? = null,
-    @SerializedName("snow")    val snow: PrecipInfo? = null
+    @SerializedName("snow")    val snow: PrecipInfo? = null,
+    @SerializedName("sys")     val sys: SysInfo? = null
+)
+
+/** 바다 한가운데처럼 나라가 없는 곳에서는 [country] 가 오지 않는다. */
+data class SysInfo(
+    @SerializedName("country") val country: String? = null
 )
 
 data class WeatherCondition(

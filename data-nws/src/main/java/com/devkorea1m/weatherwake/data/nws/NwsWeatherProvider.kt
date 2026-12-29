@@ -9,6 +9,7 @@ import retrofit2.HttpException
 import java.io.IOException
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
+import java.util.Locale
 
 /**
  * NWS (미국 기상청) 기반 [WeatherProvider].
@@ -28,12 +29,14 @@ class NwsWeatherProvider(
     private val api: NwsApiService = NwsRetrofitClient(userAgent).api
 ) : WeatherProvider {
 
+    override fun sourcesFor(lat: Double, lon: Double) = setOf(WeatherSource.NWS)
+
     override suspend fun getCurrentWeather(
         lat: Double,
         lon: Double
     ): AppResult<WeatherSnapshot> {
         return try {
-            val point = api.getPoint("%.4f,%.4f".format(lat, lon))
+            val point = api.getPoint("%.4f,%.4f".format(Locale.US, lat, lon))
             val cityLabel = point.properties.relativeLocation?.properties?.let {
                 if (it.city.isNotBlank()) "${it.city}, ${it.state}" else ""
             } ?: ""
@@ -97,7 +100,8 @@ class NwsWeatherProvider(
             cityName      = city,
             rainMmh       = if (condition == WeatherConditionType.RAIN) rainMmh else null,
             snowMmh       = if (condition == WeatherConditionType.SNOW) rainMmh else null,
-            sources       = setOf(WeatherSource.NWS)
+            sources       = setOf(WeatherSource.NWS),
+            cityCountry   = "US"
         )
     }
 
@@ -115,7 +119,7 @@ class NwsWeatherProvider(
         targetEpochMs: Long
     ): AppResult<WeatherSnapshot> {
         return try {
-            val point = api.getPoint("%.4f,%.4f".format(lat, lon))
+            val point = api.getPoint("%.4f,%.4f".format(Locale.US, lat, lon))
             val cityLabel = point.properties.relativeLocation?.properties?.let {
                 if (it.city.isNotBlank()) "${it.city}, ${it.state}" else ""
             } ?: ""
@@ -212,7 +216,8 @@ class NwsWeatherProvider(
             // mm/h 실측 없음 → null 로 두면 Worker fallback 이 보통 민감도에서 트리거
             rainMmh       = null,
             snowMmh       = null,
-            sources       = setOf(WeatherSource.NWS)
+            sources       = setOf(WeatherSource.NWS),
+            cityCountry   = "US"
         )
     }
 }

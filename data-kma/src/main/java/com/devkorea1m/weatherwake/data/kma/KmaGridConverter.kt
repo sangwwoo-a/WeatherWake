@@ -39,11 +39,8 @@ object KmaGridConverter {
      * 드레인**. 따라서 여기서 유효 범위 밖이면 null 을 돌려 caller 가 상위
      * fallback(예: OWM 단독) 경로로 깨끗하게 빠지게 한다.
      *
-     * 참고: v1.8 의 [com.devkorea1m.weatherwake.domain.RegionalWeatherProvider]
-     * 는 KR 좌표에서만 KmaWeatherProvider 를 호출하므로 이 null 경로는 실무상
-     * 거의 타지 않는다. 하지만 (a) 좌표 경계 근처(33°N 이하, 132°E 이상 등)
-     * 에서 Region.KR 로 분류됐지만 KMA 격자는 벗어나는 케이스, (b) 누군가
-     * KmaWeatherProvider 를 직접 사용하는 미래 변경 에 대비한 defense-in-depth.
+     * 참고: [com.devkorea1m.weatherwake.domain.RegionalWeatherProvider] 는 한국 둘레의
+     * 좌표에서만 기상청을 부르므로 이 null 경로는 거의 타지 않는다.
      */
     fun toGrid(lat: Double, lon: Double): Grid? {
         val degrad = PI / 180.0

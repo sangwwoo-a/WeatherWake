@@ -1,5 +1,6 @@
 package com.devkorea1m.weatherwake.data.repository
 
+import com.devkorea1m.weatherwake.data.model.ForecastCity
 import com.devkorea1m.weatherwake.data.model.ForecastEntry
 import com.devkorea1m.weatherwake.data.model.ForecastResponse
 import com.devkorea1m.weatherwake.data.model.WeatherConditionType
@@ -23,6 +24,8 @@ import java.io.IOException
 class WeatherRepository(
     private val apiKey: String
 ) : WeatherProvider {
+
+    override fun sourcesFor(lat: Double, lon: Double) = setOf(WeatherSource.OWM)
 
     override suspend fun getCurrentWeather(
         lat: Double,
@@ -49,13 +52,12 @@ class WeatherRepository(
         return try {
             val response = RetrofitClient.weatherApi
                 .getForecast(lat, lon, apiKey, "metric", "kr")
-            val city = response.city?.name ?: ""
             val slot = pickSlot(response, targetEpochMs)
                 ?: return AppResult.Error(
                     IllegalStateException("no forecast slot available"),
                     "예보 슬롯을 찾지 못했어요"
                 )
-            AppResult.Success(slot.toSnapshot(cityName = city))
+            AppResult.Success(slot.toSnapshot(response.city))
         } catch (e: HttpException) {
             AppResult.NetworkError(e.code(), "예보 서버 오류 (${e.code()})")
         } catch (e: IOException) {
@@ -89,8 +91,8 @@ class WeatherRepository(
     }
 
     private fun WeatherResponse.toSnapshot(): WeatherSnapshot {
-        val cond = weather.firstOrNull()
-        val type = WeatherConditionType.fromCode(cond?.id ?: 800)
+        // 날씨 코드가 없으면 예외 → 호출부에서 오류로 바뀐다. 맑음으로 채우지 않는다.
+        val type = WeatherConditionType.fromCode(weather.first().id)
         return WeatherSnapshot(
             conditionType = type,
             description   = buildDescription(type),
@@ -98,21 +100,23 @@ class WeatherRepository(
             cityName      = cityName,
             rainMmh       = rain?.mmh(),
             snowMmh       = snow?.mmh(),
-            sources       = setOf(WeatherSource.OWM)
+            sources       = setOf(WeatherSource.OWM),
+            cityCountry   = sys?.country
         )
     }
 
-    private fun ForecastEntry.toSnapshot(cityName: String): WeatherSnapshot {
-        val cond = weather.firstOrNull()
-        val type = WeatherConditionType.fromCode(cond?.id ?: 800)
+    private fun ForecastEntry.toSnapshot(city: ForecastCity?): WeatherSnapshot {
+        // 날씨 코드가 없으면 예외 → 호출부에서 오류로 바뀐다. 맑음으로 채우지 않는다.
+        val type = WeatherConditionType.fromCode(weather.first().id)
         return WeatherSnapshot(
             conditionType = type,
             description   = buildDescription(type),
             tempCelsius   = main.temp,
-            cityName      = cityName,
+            cityName      = city?.name.orEmpty(),
             rainMmh       = rain?.mmh(),
             snowMmh       = snow?.mmh(),
-            sources       = setOf(WeatherSource.OWM)
+            sources       = setOf(WeatherSource.OWM),
+            cityCountry   = city?.country
         )
     }
 

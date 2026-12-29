@@ -7,6 +7,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class LatLon(val lat: Double, val lon: Double, val label: String)
 
@@ -17,9 +18,13 @@ object LocationHelper {
     private const val KEY_LON = "lon"
     private const val KEY_LABEL = "label"
     private const val KEY_USE_GPS = "use_gps"
+    private const val LOCATION_TIMEOUT_MS = 20_000L
 
     // ── GPS 현재 위치 조회 ──────────────────────────
-    suspend fun getCurrentLocation(context: Context): LatLon? = runCatching {
+    /** 없거나 [LOCATION_TIMEOUT_MS] 안에 답이 없으면 null. 답을 끝없이 기다리다 날씨 확인을 놓치지 않게 한다. */
+    suspend fun getCurrentLocation(context: Context): LatLon? = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { readLocation(context) }
+
+    private suspend fun readLocation(context: Context): LatLon? = runCatching {
         val client = LocationServices.getFusedLocationProviderClient(context)
         val label = context.getString(R.string.label_current_location_gps)
 

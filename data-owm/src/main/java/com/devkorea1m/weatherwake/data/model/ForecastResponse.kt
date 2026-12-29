@@ -26,5 +26,6 @@ data class ForecastEntry(
 )
 
 data class ForecastCity(
-    @SerializedName("name") val name: String = ""
+    @SerializedName("name")    val name: String = "",
+    @SerializedName("country") val country: String? = null
 )

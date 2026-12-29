@@ -107,9 +107,8 @@
     <string name="action_notif_rationale_proceed">Continue &amp; request permission</string>
     <string name="action_notif_rationale_later">Later</string>
     <string name="dialog_weather_notice_title">Settings for this alarm</string>
-    <string name="dialog_weather_notice_body_kr">90 minutes before the alarm time, the app fetches the short-term forecast for the alarm time from the Korea Meteorological Administration and OpenWeatherMap and cross-validates the results.</string>
-    <string name="dialog_weather_notice_body_us">90 minutes before the alarm time, the app fetches the short-term forecast for the alarm time from the US National Weather Service (NWS) and OpenWeatherMap and cross-validates the results.</string>
-    <string name="dialog_weather_notice_body_global">90 minutes before the alarm time, the app fetches the short-term forecast for the alarm time from OpenWeatherMap.</string>
+    <string name="dialog_weather_notice_body">90 minutes before the alarm time, the app fetches the short-term forecast for the alarm time from %1$s and cross-validates the results.</string>
+    <string name="dialog_weather_notice_body_single">90 minutes before the alarm time, the app fetches the short-term forecast for the alarm time from %1$s.</string>
     <string name="dialog_weather_notice_detail_title">Advance behavior details</string>
     <string name="dialog_weather_notice_detail_body">Based on the result:\nExample) For \'\u200B%8$s\u200B\':\n\n  • Rain detected  → rings at %3$s (%5$d min earlier)\n  • Snow detected  → rings at %4$s (%6$d min earlier)\n  • Clear/cloudy   → rings at %2$s (normal)\n\nWeather changes between %1$s and %2$s won\'t affect the alarm.</string>
     <string name="dialog_weather_notice_learn_more">Learn more</string>
@@ -117,10 +116,8 @@
     <string name="dialog_weather_notice_warning">Network issues, battery optimization, or OS updates may delay or fail the weather check. For critical schedules, please also use your phone\'s built-in alarm.</string>
     <string name="dialog_weather_notice_ok">I understand</string>
     <string name="action_open_settings">Go to Settings</string>
-    <string name="weather_attribution">KMA National Climate Data Center + OpenWeatherMap (cross-validated)</string>
-    <string name="weather_attribution_kr">KMA National Climate Data Center + OpenWeatherMap (cross-validated)</string>
-    <string name="weather_attribution_us">NWS + OpenWeatherMap (cross-validated)</string>
-    <string name="weather_attribution_global">Powered by OpenWeatherMap</string>
+    <string name="weather_attribution">%1$s (cross-validated)</string>
+    <string name="weather_attribution_single">Powered by %1$s</string>
     <string name="weather_attribution_kma">KMA National Climate Data Center</string>
     <string name="weather_attribution_nws">NWS</string>
     <string name="weather_attribution_owm">OpenWeatherMap</string>
@@ -174,9 +171,8 @@
     <string name="snow_desc_sensitive">Snow that doesn\'t accumulate on ground</string>
     <string name="snow_desc_normal">Snow that starts covering roads and cars</string>
     <string name="snow_desc_low">Blizzard that piles ankle-high</string>
-    <string name="label_weather_info_kr">90 minutes before each alarm, the short-term forecast for the alarm time from the KMA National Climate Data Center and OpenWeatherMap is cross-validated and reflected here.\n\nForecasts can differ from actual weather, so the weather at the actual alarm time may not match.</string>
-    <string name="label_weather_info_us">90 minutes before each alarm, the short-term forecast for the alarm time from the US National Weather Service (NWS) and OpenWeatherMap is cross-validated and reflected here.\n\nForecasts can differ from actual weather, so the weather at the actual alarm time may not match.</string>
-    <string name="label_weather_info_global">90 minutes before each alarm, the short-term forecast for the alarm time from OpenWeatherMap is reflected here.\n\nForecasts can differ from actual weather, so the weather at the actual alarm time may not match.</string>
+    <string name="label_weather_info">90 minutes before each alarm, the short-term forecast for the alarm time from %1$s is cross-validated and reflected here.\n\nForecasts can differ from actual weather, so the weather at the actual alarm time may not match.</string>
+    <string name="label_weather_info_single">90 minutes before each alarm, the short-term forecast for the alarm time from %1$s is reflected here.\n\nForecasts can differ from actual weather, so the weather at the actual alarm time may not match.</string>
     <string name="action_back">Back</string>
     <string name="action_snow_setup">Snow setup</string>
 
